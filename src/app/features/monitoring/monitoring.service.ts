@@ -57,6 +57,8 @@ export interface CalibrationPayload {
 
 export interface SensorPayload {
   zone_id: number; name: string; type: string; unit: string; is_active?: boolean;
+  /** Al editar se envía el actual: sin él, el servidor lo regenera desde el nombre. */
+  code?: string;
 }
 
 export interface SensorReading {

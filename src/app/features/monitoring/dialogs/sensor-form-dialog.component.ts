@@ -168,7 +168,9 @@ export class SensorFormDialogComponent implements OnInit {
     const payload: SensorPayload = { zone_id: v.zone_id!, name: v.name!.trim(), type: v.type!, unit: v.unit!.trim() };
 
     const req$ = this.isEdit
-      ? this.svc.updateSensor(this.data.sensor!.id, { ...payload, is_active: !!v.is_active })
+      ? this.svc.updateSensor(this.data.sensor!.id, {
+          ...payload, code: this.data.sensor!.code, is_active: !!v.is_active,
+        })
       : this.svc.createSensor(payload, this.certificatePayload());
 
     req$.subscribe({

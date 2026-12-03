@@ -139,6 +139,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
   private createZoneGroup(zone?: ZoneDetail): FormGroup {
     return this.fb.group({
       _existingId:  [zone?.id ?? null],
+      _code:        [zone?.code ?? null],
       name:         [zone?.name ?? '', Validators.required],
       type:         [zone?.type ?? 'ambient', Validators.required],
       temp_min:     [zone?.temp_min ?? null],
@@ -153,6 +154,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
   private createLocationGroup(loc?: Location): FormGroup {
     return this.fb.group({
       _existingId:   [loc?.id ?? null],
+      _code:         [loc?.code ?? null],
       name:          [loc?.name ?? '', Validators.required],
       volume_cm3:    [loc?.volume_cm3 ?? null],
       max_weight_kg: [loc?.max_weight_kg ?? null],
@@ -194,7 +196,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
         if (ok) {
           this.svc.deleteZone(existingId).subscribe({
             next: () => { this.snack.open('Zona eliminada', 'OK', { duration: 3000 }); this.zonesArray.removeAt(zi); },
-            error: () => this.snack.open('Error al eliminar la zona', 'OK', { duration: 3000 }),
+            error: err => this.snack.open(err.error?.message ?? 'Error al eliminar la zona', 'OK', { duration: 6000 }),
           });
         }
       });
@@ -216,7 +218,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
         if (ok) {
           this.svc.deleteLocation(existingId).subscribe({
             next: () => { this.snack.open('Ubicación eliminada', 'OK', { duration: 3000 }); this.getLocationsArray(zi).removeAt(li); },
-            error: () => this.snack.open('Error al eliminar la ubicación', 'OK', { duration: 3000 }),
+            error: err => this.snack.open(err.error?.message ?? 'Error al eliminar la ubicación', 'OK', { duration: 6000 }),
           });
         }
       });
@@ -255,19 +257,23 @@ export class WarehouseDetailFormComponent implements OnChanges {
 
   private buildPayload(): WarehouseFormPayload {
     const v = this.form.getRawValue();
+    const code = this.warehouse()?.code;
     return {
+      ...(code ? { code } : {}),
       name: v.name,
       address: v.address || null,
       description: v.description || null,
       is_active: v.is_active,
       zones: v.zones.map((z: any) => ({
         ...(z._existingId ? { id: z._existingId } : {}),
+        ...(z._code ? { code: z._code } : {}),
         name: z.name, type: z.type,
         temp_min: z.temp_min ?? null, temp_max: z.temp_max ?? null,
         humidity_min: z.humidity_min ?? null, humidity_max: z.humidity_max ?? null,
         description: z.description || null,
         locations: z.locations.map((l: any) => ({
           ...(l._existingId ? { id: l._existingId } : {}),
+          ...(l._code ? { code: l._code } : {}),
           name: l.name,
           volume_cm3: l.volume_cm3 ?? null,
           max_weight_kg: l.max_weight_kg ?? null,

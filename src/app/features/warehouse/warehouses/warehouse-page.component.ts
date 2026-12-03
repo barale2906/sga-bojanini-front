@@ -92,7 +92,7 @@ export class WarehousePageComponent implements OnInit {
     }).afterClosed().subscribe(ok => {
       if (ok) this.svc.deleteWarehouse(wh.id).subscribe({
         next: () => { this.snack.open('Almacén eliminado', 'OK', { duration: 3000 }); this.loadWarehouses(); },
-        error: () => this.snack.open('Error al eliminar el almacén', 'OK', { duration: 3000 }),
+        error: err => this.snack.open(err.error?.message ?? 'Error al eliminar el almacén', 'OK', { duration: 6000 }),
       });
     });
   }

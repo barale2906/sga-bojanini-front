@@ -7,6 +7,7 @@ import { ApiResponse } from '../../core/models/api-response.model';
 
 export interface Warehouse {
   id: number;
+  code?: string;
   name: string;
   address: string | null;
   description: string | null;
@@ -15,6 +16,7 @@ export interface Warehouse {
 
 export interface Zone {
   id: number;
+  code?: string;
   warehouse_id: number;
   name: string;
   type: 'ambient' | 'cold' | 'frozen' | 'controlled';
@@ -28,6 +30,7 @@ export interface Zone {
 
 export interface Location {
   id: number;
+  code?: string;
   zone_id: number;
   name: string;
   volume_cm3: number | null;
@@ -48,11 +51,14 @@ export interface WarehouseDetail extends Warehouse {
 
 export interface WarehouseFormPayload {
   name: string;
+  /** Los códigos existentes se envían al editar: sin ellos el servidor los regenera. */
+  code?: string;
   address?: string | null;
   description?: string | null;
   is_active?: boolean;
   zones: {
     id?: number;
+    code?: string;
     name: string;
     type: 'ambient' | 'cold' | 'frozen' | 'controlled';
     temp_min?: number | null;
@@ -62,6 +68,7 @@ export interface WarehouseFormPayload {
     description?: string | null;
     locations: {
       id?: number;
+      code?: string;
       name: string;
       volume_cm3?: number | null;
       max_weight_kg?: number | null;
