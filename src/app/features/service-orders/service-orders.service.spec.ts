@@ -136,12 +136,12 @@ describe('ServiceOrdersService', () => {
         medical_service_id: 5,
         unit_price: 100000,
         quantity: 1,
-        supplies: [{ warehouse_id: 1, generic_product_id: 42, quantity: 2 }],
+        supplies: [{ warehouse_id: 1, generic_product_id: 42, batch_id: 7, quantity: 2 }],
       }],
     };
     svc.createOrder(payload).subscribe();
     const req = http.expectOne(`${BASE}/service-orders`);
-    expect(req.request.body.procedures[0].supplies).toHaveSize(1);
+    expect(req.request.body.procedures[0].supplies).toHaveLength(1);
     expect(req.request.body.procedures[0].supplies[0].warehouse_id).toBe(1);
     req.flush({ success: true, data: MOCK_ORDER });
   });
@@ -175,7 +175,7 @@ describe('ServiceOrdersService', () => {
     const req = http.expectOne(`${BASE}/service-orders/discounts`);
     expect(req.request.method).toBe('GET');
     req.flush({ success: true, data: [mockDiscount] });
-    expect(result.data).toHaveSize(1);
+    expect(result.data).toHaveLength(1);
     expect(result.data[0].records[0].discount_status).toBe('pending');
   });
 
@@ -209,7 +209,7 @@ describe('ServiceOrdersService', () => {
     svc.importPriceList(file).subscribe(r => (result = r));
     const req = http.expectOne(`${BASE}/price-lists/import`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body instanceof FormData).toBeTrue();
+    expect(req.request.body instanceof FormData).toBe(true);
     req.flush({ success: true, data: mockResult });
     expect(result.data.processed).toBe(45);
     expect(result.data.skipped).toBe(2);
