@@ -51,9 +51,6 @@ describe('PatientSaleFormComponent — integración MedSys', () => {
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    // Flush árbol de servicios que se carga en ngOnInit
-    http.expectOne(r => r.url.includes('/medical-services/tree'))
-      .flush({ success: true, message: '', data: [] });
   });
 
   afterEach(() => http.verify());
@@ -108,24 +105,18 @@ describe('PatientSaleFormComponent — integración MedSys', () => {
 
   // ── selectMedsysPatient ────────────────────────────────────
   describe('selectMedsysPatient()', () => {
-    it('llama a GET /medsys/patients/{codigo}/appointments con fecha hoy', () => {
-      const p = mockPatient({ codigo: 'P001' });
+    it('toma las citas recientes de la respuesta, de la más antigua a la más reciente', () => {
+      const p = mockPatient({
+        recent_appointments: [mockAppointment({ codcontrol: 'C002' }), mockAppointment({ codcontrol: 'C001' })],
+      });
       component.selectMedsysPatient(p);
-      const today = new Date().toISOString().split('T')[0];
-      const req = http.expectOne(r =>
-        r.url.includes('/medsys/patients/P001/appointments') && r.params.get('date') === today
-      );
-      expect(req.request.method).toBe('GET');
-      req.flush({ success: true, message: '', data: [mockAppointment()] });
-      expect(component.medsysAppointments()).toHaveLength(1);
+      expect(component.medsysAppointments().map(a => a.codcontrol)).toEqual(['C001', 'C002']);
     });
 
     it('limpia la lista de pacientes al seleccionar uno', () => {
       component.medsysPatientList.set([mockPatient(), mockPatient({ codigo: 'P002' })]);
       component.selectMedsysPatient(mockPatient());
       expect(component.medsysPatientList()).toHaveLength(0);
-      // flush pending HTTP
-      http.expectOne(r => r.url.includes('/appointments')).flush({ success: true, message: '', data: [] });
     });
   });
 
@@ -142,14 +133,15 @@ describe('PatientSaleFormComponent — integración MedSys', () => {
       expect(component.medsysSelectedAppt()).toEqual(appt);
     });
 
-    it('cuando is_mapped=true actualiza filter_service_id en el formulario', () => {
-      component.selectMedsysAppointment(mockAppointment({ is_mapped: true, medical_service_id: 42 }));
-      expect(component.patientForm.get('filter_service_id')!.value).toBe(42);
+    it('usa la fecha de la cita como fecha del servicio', () => {
+      component.selectMedsysAppointment(mockAppointment({ fecha: '2026-08-19' }));
+      expect(component.patientForm.get('service_date')!.value).toEqual(new Date('2026-08-19T12:00:00'));
     });
 
-    it('cuando is_mapped=false no modifica filter_service_id', () => {
-      component.selectMedsysAppointment(mockAppointment({ is_mapped: false, medical_service_id: null }));
-      expect(component.patientForm.get('filter_service_id')!.value).toBeNull();
+    it('abre una fila de procedimiento si no había ninguna', () => {
+      component.selectMedsysAppointment(mockAppointment());
+      component.selectMedsysAppointment(mockAppointment());
+      expect(component.procedureRows.length).toBe(1);
     });
   });
 
