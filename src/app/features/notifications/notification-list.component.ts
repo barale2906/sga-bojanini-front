@@ -12,6 +12,7 @@ import { NotificationService, SgaNotification } from '../../core/services/notifi
 import { DateFormatPipe } from '../../shared/pipes/date-format.pipe';
 import { PaginationMeta } from '../../core/models/api-response.model';
 import { ReportsService } from '../reports/reports.service';
+import { NotificationDetailComponent } from './notification-detail.component';
 
 @Component({
   selector: 'app-notification-list',
@@ -26,6 +27,7 @@ import { ReportsService } from '../reports/reports.service';
     MatTooltipModule,
     PageHeaderComponent,
     DateFormatPipe,
+    NotificationDetailComponent,
   ],
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',

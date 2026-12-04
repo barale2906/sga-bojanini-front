@@ -34,6 +34,7 @@
           <small>{{ notif.created_at | dateFormat:'relative' }}</small>
         </div>
         <p>{{ notif.message }}</p>
+        <app-notification-detail [notification]="notif" />
         <mat-chip [class]="'chip-' + notif.severity" disableRipple>{{ notif.severity }}</mat-chip>
         @if (isReportReady(notif)) {
           <button mat-stroked-button color="primary" class="notif-download-btn" (click)="downloadReport(notif)">
