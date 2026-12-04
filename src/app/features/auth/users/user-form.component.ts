@@ -13,8 +13,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatDividerModule } from '@angular/material/divider';
-import { of, forkJoin } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { Observable, concat, of } from 'rxjs';
+import { last, map, switchMap } from 'rxjs/operators';
 import { UserService } from './user.service';
 import { RoleService } from '../roles/role.service';
 import { WarehouseService, Warehouse } from '../../warehouse/warehouse.service';
@@ -89,6 +89,9 @@ export class UserFormComponent implements OnInit {
     sensor_ids: [[] as number[]],
   });
 
+  /** El servidor ignora una lista de roles vacía al editar. */
+  private hadRoles = false;
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     this.loadRoles();
@@ -138,6 +141,7 @@ export class UserFormComponent implements OnInit {
           is_active: u.is_active,
           role_ids: u.roles.map((r) => r.id),
         });
+        this.hadRoles = u.roles.length > 0;
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -154,11 +158,15 @@ export class UserFormComponent implements OnInit {
   onSubmit(): void {
     if (this.step1.invalid || this.saving()) return;
 
-    this.saving.set(true);
     this.validationErrors.set([]);
     this.fieldErrors.set({});
 
     const v1 = this.step1.value;
+    if (this.hadRoles && !v1.role_ids?.length) {
+      this.validationErrors.set(['Elija al menos un rol: no es posible dejar al usuario sin roles.']);
+      return;
+    }
+    this.saving.set(true);
     const payload: Record<string, unknown> = {
       name: v1.name,
       email: v1.email,
@@ -179,16 +187,18 @@ export class UserFormComponent implements OnInit {
       .pipe(
         switchMap((res) => {
           const uid = this.isEdit() ? this.userId()! : res.data.id;
-          const calls: Array<ReturnType<typeof of>> = [];
+          const calls: Observable<unknown>[] = [];
 
           if (this.canAssignWarehouses()) {
-            calls.push(this.userService.assignWarehouses(uid, warehouseIds) as any);
+            calls.push(this.userService.assignWarehouses(uid, warehouseIds));
           }
           if (this.canAssignSensors()) {
-            calls.push(this.userService.assignSensors(uid, sensorIds) as any);
+            calls.push(this.userService.assignSensors(uid, sensorIds));
           }
 
-          return calls.length ? forkJoin(calls).pipe(map(() => uid)) : of(uid);
+          // En orden: asignar almacenes reemplaza los equipos del usuario, así
+          // que la selección de equipos debe llegar después.
+          return calls.length ? concat(...calls).pipe(last(), map(() => uid)) : of(uid);
         })
       )
       .subscribe({

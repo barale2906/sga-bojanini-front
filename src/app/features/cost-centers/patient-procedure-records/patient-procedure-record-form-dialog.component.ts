@@ -123,6 +123,7 @@ export interface PatientProcedureRecordDialogData {
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Notas</mat-label>
           <textarea matInput formControlName="notes" rows="2" maxlength="500" placeholder="Observaciones (opcional)"></textarea>
+          @if (data.record) { <mat-hint>Déjelo vacío para conservar las notas guardadas.</mat-hint> }
           @if (fe()['notes']) { <mat-error>{{ fe()['notes'][0] }}</mat-error> }
         </mat-form-field>
 
@@ -268,7 +269,9 @@ export class PatientProcedureRecordFormDialogComponent implements OnInit {
       quantity: v.quantity!,
       unit_price: v.unit_price!,
       service_date: this._toApiDate(v.service_date!),
-      notes: v.notes || null,
+      // Al editar, el API no devuelve las notas: solo se envían si se
+      // escriben, para no borrar las guardadas.
+      ...(!this.data.record || v.notes ? { notes: v.notes || null } : {}),
       ...(this.data.record ? { is_active: v.is_active! } : {}),
     };
 
