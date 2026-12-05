@@ -12,7 +12,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { finalize } from 'rxjs';
 import { InventoryService, StockSummary, BatchDetail, MovementDocument } from '../inventory.service';
 import { MovementPdfService } from '../../../shared/services/movement-pdf.service';
-import { MovementConfirmDialogComponent, MovementConfirmResult } from './movement-confirm-dialog.component';
+import { MovementConfirmDialogComponent, MovementConfirmResult, MovementDialogResult } from './movement-confirm-dialog.component';
 import { MovementPdfSignature } from '../../../shared/services/movement-pdf.service';
 import { WarehouseService, Warehouse, Location } from '../../warehouse/warehouse.service';
 import { CatalogService, Product, ProductVariant } from '../../catalog/catalog.service';
@@ -316,11 +316,11 @@ export class WarehouseTransferDialogComponent implements OnInit {
           },
         });
 
-        dialogRef.afterClosed().subscribe((result: MovementConfirmResult | { cancelled: true } | undefined) => {
+        dialogRef.afterClosed().subscribe((result: MovementDialogResult) => {
           if (result && 'confirmed' in result) {
             printAndClose(result.delivered_by, result.received_by);
           } else {
-            this.ref.close(false);
+            this.ref.close(!!result && 'deferred' in result);
           }
         });
       },

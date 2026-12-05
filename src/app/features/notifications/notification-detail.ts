@@ -22,6 +22,15 @@ interface LowStockProduct {
   warehouse_name: string;
 }
 
+interface PendingDocument {
+  document_number: string;
+  type_label: string;
+  warehouse_name: string;
+  days_pending: number;
+  created_by: string | null;
+  receiver_name: string | null;
+}
+
 interface SensorTrend {
   sensor_code: string;
   direction: string;
@@ -59,6 +68,11 @@ const ITEM_LINES: Record<string, (item: never) => string> = {
   stock_below_reorder: (p: LowStockProduct) => {
     const code = p.product_code ? ` (${p.product_code})` : '';
     return `${p.product_name}${code}: stock ${p.current_stock}, reorden ${p.reorder_point} — ${p.warehouse_name}.`;
+  },
+  pending_signatures: (d: PendingDocument) => {
+    const receiver = d.receiver_name ? `, recibe ${d.receiver_name}` : '';
+    return `${d.document_number} (${d.type_label}) — ${d.warehouse_name}: ${d.days_pending} días sin firmar. `
+      + `Registró ${d.created_by ?? 'usuario desconocido'}${receiver}.`;
   },
   condition_trend_alert: (t: SensorTrend) =>
     `Sensor ${t.sensor_code}: tendencia ${t.direction} (confianza: ${t.confidence}).`,

@@ -17,6 +17,18 @@
     flex: 1;
   }
 
+  &__pending {
+    color: #4a5568 !important;
+    margin-right: 0.5rem;
+
+    &--warning { background: #feebc8; color: #9c4221 !important; }
+    &--overdue { background: #fed7d7; color: #9b2c2c !important; }
+  }
+
+  &__pending-text {
+    @media (max-width: 600px) { display: none; }
+  }
+
   &__user-btn {
     display: flex;
     align-items: center;

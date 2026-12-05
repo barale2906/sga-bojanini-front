@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { finalize } from 'rxjs';
 import { InventoryService, StockSummary, BatchDetail, CostCenter, MovementDocument } from '../inventory.service';
-import { MovementConfirmDialogComponent, MovementConfirmResult } from './movement-confirm-dialog.component';
+import { MovementConfirmDialogComponent, MovementConfirmResult, MovementDialogResult } from './movement-confirm-dialog.component';
 import { MovementPdfSignature } from '../../../shared/services/movement-pdf.service';
 import { WarehouseService, Warehouse, Location } from '../../warehouse/warehouse.service';
 import { Product } from '../../catalog/catalog.service';
@@ -537,12 +537,14 @@ export class ExitWizardDialogComponent implements OnInit {
               inventorySvc:  this.data.inventorySvc,
             },
           });
-          ref.afterClosed().subscribe((result: MovementConfirmResult | { cancelled: true } | undefined) => {
+          ref.afterClosed().subscribe((result: MovementDialogResult) => {
             if (result && 'confirmed' in result) {
               this.exitSignatures.set({ delivered_by: result.delivered_by, received_by: result.received_by });
               this.step.set(3);
             } else if (result && 'cancelled' in result) {
               this.ref.close(false);
+            } else if (result && 'deferred' in result) {
+              this.ref.close(true);
             }
           });
         } else {

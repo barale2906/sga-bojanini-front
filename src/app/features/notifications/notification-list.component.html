@@ -36,6 +36,11 @@
         <p>{{ notif.message }}</p>
         <app-notification-detail [notification]="notif" />
         <mat-chip [class]="'chip-' + notif.severity" disableRipple>{{ notif.severity }}</mat-chip>
+        @if (isSignatureNotice(notif)) {
+          <a mat-stroked-button color="primary" class="notif-download-btn" routerLink="/pending-signatures">
+            <mat-icon>draw</mat-icon> Ir a pendientes de firma
+          </a>
+        }
         @if (isReportReady(notif)) {
           <button mat-stroked-button color="primary" class="notif-download-btn" (click)="downloadReport(notif)">
             <mat-icon>download</mat-icon> Descargar reporte

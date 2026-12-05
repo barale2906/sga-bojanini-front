@@ -17,7 +17,7 @@ import { WarehouseService, Warehouse, Location, LocationCapacity } from '../../w
 import { CatalogService, Product, ProductVariant, ProductPresentation } from '../../catalog/catalog.service';
 import { PurchasingService, PurchaseOrder, PurchaseOrderItem } from '../../purchasing/purchasing.service';
 import { MovementPdfService } from '../../../shared/services/movement-pdf.service';
-import { MovementConfirmDialogComponent, MovementConfirmResult } from './movement-confirm-dialog.component';
+import { MovementConfirmDialogComponent, MovementConfirmResult, MovementDialogResult } from './movement-confirm-dialog.component';
 import { MatDialog } from '@angular/material/dialog';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProductSearchComponent } from '../../../shared/components/product-search/product-search.component';
@@ -499,7 +499,7 @@ export class EntryPageComponent implements OnInit {
               inventorySvc:  this.invSvc,
             },
           });
-          ref.afterClosed().subscribe((result: MovementConfirmResult | { cancelled: true } | undefined) => {
+          ref.afterClosed().subscribe((result: MovementDialogResult) => {
             if (result && 'confirmed' in result) {
               this._printAndNavigate(doc, result.delivered_by, result.received_by);
             } else {

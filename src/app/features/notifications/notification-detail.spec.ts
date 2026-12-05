@@ -17,6 +17,15 @@ const batch = {
 };
 
 describe('notificationDetail', () => {
+  it('lista los movimientos sin firmar con su antigüedad', () => {
+    const [section] = notificationDetail(notification('pending_signatures', {
+      total: 1,
+      items: [{ document_number: 'SAL-000010', type_label: 'Salida', warehouse_name: 'Principal', days_pending: 31, created_by: 'Ana', receiver_name: 'Luis' }],
+    }));
+
+    expect(section.lines).toEqual(['SAL-000010 (Salida) — Principal: 31 días sin firmar. Registró Ana, recibe Luis.']);
+  });
+
   it('lista cada lote por vencer con fecha y almacén', () => {
     const [section] = notificationDetail(notification('batch_expiring_soon', { total: 2, items: [batch, { ...batch, batch_number: 'L-2', days_until_expiry: 0 }] }));
 

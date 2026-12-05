@@ -98,6 +98,17 @@ export const routes: Routes = [
         data: { permission: 'stock.ver' },
       },
 
+      // Movimientos sin firmar. Sin permiso: quien recibe debe poder firmar
+      // aunque no consulte inventario; el backend entrega solo lo que le toca.
+      {
+        path: 'pending-signatures',
+        loadComponent: () =>
+          import('./features/pending-signatures/pending-signatures-page.component').then(
+            (m) => m.PendingSignaturesPageComponent,
+          ),
+        data: { title: 'Pendientes de firma' },
+      },
+
       // Centros de Costo
       {
         path: 'cost-centers',

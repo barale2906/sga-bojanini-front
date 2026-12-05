@@ -62,3 +62,10 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.status-chip {
+  display: inline-block; padding: 0.1rem 0.45rem; border-radius: 9999px; font-size: 0.7rem; font-weight: 700;
+
+  &--pending { background: #feebc8; color: #9c4221; }
+  &--cancelled { background: #e2e8f0; color: #4a5568; text-decoration: line-through; }
+}

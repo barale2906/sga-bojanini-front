@@ -74,7 +74,12 @@
           <span>Quien entrega</span>
         </div>
 
-        @if (loadingMySignature()) {
+        @if (!needsDeliverySignature) {
+          <div class="sig-tip">
+            <mat-icon>verified</mat-icon>
+            <span>{{ data.deliverySignedBy }} ya firmó la entrega.</span>
+          </div>
+        } @else if (loadingMySignature()) {
           <div class="sig-loading">
             <mat-spinner diameter="20"></mat-spinner>
             Cargando su firma registrada…
@@ -159,6 +164,9 @@
           <mat-button-toggle value="pad">
             <mat-icon>draw</mat-icon> Externo / sin registro
           </mat-button-toggle>
+          <mat-button-toggle value="user">
+            <mat-icon>schedule_send</mat-icon> Firmará después
+          </mat-button-toggle>
         </mat-button-toggle-group>
 
         @if (receivedMode() === 'pin') {
@@ -182,6 +190,18 @@
             @if (pinCtrl.invalid && pinCtrl.touched) {
               <mat-error>Digite los {{ pinLength }} dígitos del PIN</mat-error>
             }
+          </mat-form-field>
+        } @else if (receivedMode() === 'user') {
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Quien recibe *</mat-label>
+            <mat-icon matPrefix>person_search</mat-icon>
+            <input matInput [formControl]="receiverCtrl" [matAutocomplete]="receiverList" placeholder="Escriba el nombre">
+            <mat-autocomplete #receiverList="matAutocomplete" [displayWith]="receiverName">
+              @for (r of receivers(); track r.id) {
+                <mat-option [value]="r">{{ r.name }}</mat-option>
+              }
+            </mat-autocomplete>
+            <mat-hint>Se le avisará y firmará desde su propio usuario.</mat-hint>
           </mat-form-field>
         } @else {
           <form [formGroup]="receivedForm" class="signer-fields">
@@ -214,6 +234,14 @@
       </div>
 
     </div>
+
+    @if (showCancel()) {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Motivo de la anulación *</mat-label>
+        <textarea matInput rows="2" maxlength="500" [formControl]="cancelReason"></textarea>
+        <mat-hint>El comprobante se conserva como anulado y el producto vuelve a estar disponible.</mat-hint>
+      </mat-form-field>
+    }
   }
 
   <!-- ── Estado confirmado ────────────────────────────────────── -->
@@ -253,16 +281,21 @@
         type="button"
         color="warn"
         [disabled]="confirming() || cancelling()"
-        (click)="cancelMovements()"
+        (click)="showCancel() ? cancelDocument() : showCancel.set(true)"
       >
         @if (cancelling()) {
           <mat-spinner diameter="16"></mat-spinner>
         } @else {
           <mat-icon>cancel</mat-icon>
         }
-        Cancelar movimiento
+        {{ showCancel() ? 'Confirmar anulación' : 'Anular movimiento' }}
       </button>
     }
+
+    <button mat-stroked-button type="button" [disabled]="confirming() || cancelling()" (click)="defer()">
+      <mat-icon>schedule</mat-icon>
+      Firmar después
+    </button>
 
     @if (authSvc.hasPermission('movimientos.confirmar')) {
       <button
@@ -274,7 +307,10 @@
       >
         @if (confirming()) {
           <mat-spinner diameter="16"></mat-spinner>
-          Confirmando…
+          Procesando…
+        } @else if (receivedMode() === 'user') {
+          <mat-icon>schedule_send</mat-icon>
+          Firmar entrega y avisar
         } @else {
           <mat-icon>check_circle</mat-icon>
           Confirmar y firmar

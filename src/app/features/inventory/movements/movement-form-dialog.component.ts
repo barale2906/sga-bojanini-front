@@ -13,7 +13,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { forkJoin, finalize } from 'rxjs';
 import { InventoryService, StockSummary, BatchDetail, BatchLocation, CostCenter, MedicalService } from '../inventory.service';
 import { MovementPdfService } from '../../../shared/services/movement-pdf.service';
-import { MovementConfirmDialogComponent, MovementConfirmResult } from './movement-confirm-dialog.component';
+import { MovementConfirmDialogComponent, MovementConfirmResult, MovementDialogResult } from './movement-confirm-dialog.component';
 import { MovementPdfSignature } from '../../../shared/services/movement-pdf.service';
 import { WarehouseService, Warehouse, Location, LocationCapacity, Zone } from '../../warehouse/warehouse.service';
 import { CatalogService, Product, ProductPresentation, ProductClassification, ProductVariant } from '../../catalog/catalog.service';
@@ -1365,7 +1365,7 @@ export class MovementFormDialogComponent implements OnInit {
       },
     });
 
-    ref.afterClosed().subscribe((result: MovementConfirmResult | { cancelled: true } | undefined) => {
+    ref.afterClosed().subscribe((result: MovementDialogResult) => {
       if (result && 'confirmed' in result) {
         if (singleMovement) {
           this._printPdfAndClose(singleMovement, type, result.delivered_by, result.received_by);
@@ -1373,7 +1373,8 @@ export class MovementFormDialogComponent implements OnInit {
           this.ref.close(true);
         }
       } else {
-        this.ref.close(result && 'cancelled' in result ? false : undefined);
+        // Pendiente de firma: el movimiento sí quedó registrado y hay que refrescar.
+        this.ref.close(result && 'deferred' in result ? true : result && 'cancelled' in result ? false : undefined);
       }
     });
   }

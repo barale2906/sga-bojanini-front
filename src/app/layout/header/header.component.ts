@@ -10,6 +10,8 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService, SgaNotification } from '../../core/services/notification.service';
+import { PendingSignatureService } from '../../core/services/pending-signature.service';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { DateFormatPipe } from '../../shared/pipes/date-format.pipe';
 import { ReportsService } from '../../features/reports/reports.service';
 
@@ -25,6 +27,7 @@ import { ReportsService } from '../../features/reports/reports.service';
     MatMenuModule,
     MatBadgeModule,
     MatDividerModule,
+    MatTooltipModule,
     DateFormatPipe,
   ],
   templateUrl: './header.component.html',
@@ -35,6 +38,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   auth = inject(AuthService);
   notifService = inject(NotificationService);
+  pendingSignatures = inject(PendingSignatureService);
   private reportsSvc = inject(ReportsService);
   private snack = inject(MatSnackBar);
 
@@ -42,10 +46,12 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.notifService.startPolling();
+    this.pendingSignatures.startPolling();
   }
 
   ngOnDestroy(): void {
     this.notifService.stopPolling();
+    this.pendingSignatures.stopPolling();
   }
 
   loadRecentNotifications(): void {

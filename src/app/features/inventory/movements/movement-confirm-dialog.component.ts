@@ -1,8 +1,11 @@
 import { Component, inject, signal, ViewChild, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { debounceTime, distinctUntilChanged, filter, of, switchMap, catchError, map } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -14,6 +17,8 @@ import {
   InventoryService,
   Movement,
   MovementSignatureRecord,
+  PadSignerPayload,
+  ReceiverOption,
 } from '../inventory.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { MySignature, MySignatureService, SIGNATURE_PIN_LENGTH } from '../../../core/services/my-signature.service';
@@ -34,13 +39,25 @@ export interface MovementConfirmDialogData {
   movements:     Pick<Movement, 'id' | 'product_name' | 'batch_lot_number' | 'quantity' | 'movement_type'>[];
   warehouseName: string;
   inventorySvc:  InventoryService;
+  /** Nombre de quien ya firmó la entrega al preparar el comprobante, si la hay. */
+  deliverySignedBy?: string | null;
 }
+
+/** El comprobante quedó pendiente: se firmará más tarde. */
+export interface MovementDeferredResult { deferred: true }
+
+export type MovementDialogResult = MovementConfirmResult | MovementDeferredResult | { cancelled: true } | undefined;
 
 /** Cómo firma quien entrega: con su firma registrada o dibujando en el pad. */
 type DeliveredMode = 'stored' | 'pad';
 
-/** Cómo firma quien recibe: usuario registrado con PIN, o externo/sin registro en el pad. */
-type ReceivedMode = 'pin' | 'pad';
+/**
+ * Cómo firma quien recibe: usuario registrado con PIN, externo/sin registro en
+ * el pad, o más tarde desde su propio usuario.
+ */
+type ReceivedMode = 'pin' | 'pad' | 'user';
+
+const MIN_CANCEL_REASON = 5;
 
 const TYPE_LABELS: Record<string, string> = {
   exit:                  'Salida de Stock',
@@ -56,7 +73,7 @@ const TYPE_LABELS: Record<string, string> = {
   standalone: true,
   imports: [
     CommonModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule,
-    MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule,
+    MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatAutocompleteModule,
     MatProgressSpinnerModule, MatDividerModule,
     FormErrorsComponent, SignatureCapturePadComponent,
   ],
@@ -69,6 +86,7 @@ export class MovementConfirmDialogComponent implements OnInit {
   private fb             = inject(FormBuilder);
   private dialog         = inject(MatDialog);
   private mySignatureSvc = inject(MySignatureService);
+  private snack          = inject(MatSnackBar);
   protected authSvc      = inject(AuthService);
 
   @ViewChild('deliveredPad') deliveredPad?: SignatureCapturePadComponent;
@@ -102,6 +120,15 @@ export class MovementConfirmDialogComponent implements OnInit {
     document: ['', [Validators.required, Validators.maxLength(50)]],
   });
 
+  /** Receptor que firmará desde su usuario. */
+  receiverCtrl = this.fb.control<ReceiverOption | string>('');
+  receivers    = signal<ReceiverOption[]>([]);
+  showCancel   = signal(false);
+  cancelReason = this.fb.control('', { nonNullable: true });
+
+  readonly receiverName = (r: ReceiverOption | string | null): string =>
+    !r ? '' : typeof r === 'string' ? r : r.name;
+
   pinCtrl = this.fb.control('', [Validators.required, Validators.pattern(new RegExp(`^\\d{${SIGNATURE_PIN_LENGTH}}$`))]);
 
   ngOnInit(): void {
@@ -119,6 +146,18 @@ export class MovementConfirmDialogComponent implements OnInit {
       // Si no se puede consultar, se mantiene el flujo manual
       error: () => this.loadingMySignature.set(false),
     });
+
+    this.receiverCtrl.valueChanges.pipe(
+      filter((value): value is string => typeof value === 'string'),
+      debounceTime(250),
+      distinctUntilChanged(),
+      switchMap((search) => this.searchReceivers(search)),
+    ).subscribe((list) => this.receivers.set(list));
+  }
+
+  /** La firma de entrega ya guardada se conserva, salvo al reasignar el receptor. */
+  get needsDeliverySignature(): boolean {
+    return !this.data.deliverySignedBy || this.receivedMode() === 'user';
   }
 
   get isMultiLot(): boolean { return this.data.movements.length > 1; }
@@ -133,6 +172,16 @@ export class MovementConfirmDialogComponent implements OnInit {
   setReceivedMode(mode: ReceivedMode): void {
     this.receivedMode.set(mode);
     this.errors.set([]);
+    if (mode === 'user' && this.receivers().length === 0) {
+      this.searchReceivers('').subscribe((list) => this.receivers.set(list));
+    }
+  }
+
+  private searchReceivers(search: string) {
+    return this.data.inventorySvc.getReceivers(search).pipe(
+      map((res) => res.data),
+      catchError(() => of([] as ReceiverOption[])),
+    );
   }
 
   /** Solo permite dígitos en el campo PIN. */
@@ -147,6 +196,11 @@ export class MovementConfirmDialogComponent implements OnInit {
   confirm(): void {
     if (this.confirming() || this.loadingMySignature()) return;
     this.padTouched.set(true);
+
+    if (this.receivedMode() === 'user') {
+      this.prepareForReceiver();
+      return;
+    }
 
     const payload = this.buildPayload();
     if (!payload) return;
@@ -185,21 +239,8 @@ export class MovementConfirmDialogComponent implements OnInit {
   /** Valida según el modo de cada rol y arma el payload; null si hay errores. */
   private buildPayload(): ConfirmMovementPayload | null {
     const errors: string[] = [];
-    let deliveredBy: ConfirmMovementPayload['delivered_by'];
+    const deliveredBy = this.needsDeliverySignature ? this.readDeliveryPad(errors) : undefined;
     let receivedBy: ConfirmMovementPayload['received_by'] | null = null;
-
-    if (this.deliveredMode() === 'pad') {
-      this.deliveredForm.markAllAsTouched();
-      if (this.deliveredForm.invalid) errors.push('Complete nombre y documento de quien entrega.');
-      if (!this.deliveredPad || this.deliveredPad.isEmpty()) errors.push('La firma de quien entrega es obligatoria.');
-      if (this.deliveredPad && this.deliveredForm.valid) {
-        deliveredBy = {
-          name:      this.deliveredForm.value.name!,
-          document:  this.deliveredForm.value.document!,
-          signature: this.deliveredPad.getBase64(),
-        };
-      }
-    }
 
     if (this.receivedMode() === 'pin') {
       this.pinCtrl.markAsTouched();
@@ -229,13 +270,85 @@ export class MovementConfirmDialogComponent implements OnInit {
     return deliveredBy ? { delivered_by: deliveredBy, received_by: receivedBy } : { received_by: receivedBy };
   }
 
-  cancelMovements(): void {
-    if (this.cancelling()) return;
-    this.cancelling.set(true);
-    this.data.inventorySvc.cancelPendingMovement(this.data.document_id).subscribe({
-      next:  () => { this.cancelling.set(false); this.ref.close({ cancelled: true }); },
-      error: () => { this.cancelling.set(false); this.ref.close({ cancelled: true }); },
+  /** Firma de entrega dibujada; undefined si se usa la firma registrada. */
+  private readDeliveryPad(errors: string[]): PadSignerPayload | undefined {
+    if (this.deliveredMode() !== 'pad') return undefined;
+
+    this.deliveredForm.markAllAsTouched();
+    if (this.deliveredForm.invalid) errors.push('Complete nombre y documento de quien entrega.');
+    if (!this.deliveredPad || this.deliveredPad.isEmpty()) errors.push('La firma de quien entrega es obligatoria.');
+    if (!this.deliveredPad || this.deliveredForm.invalid) return undefined;
+
+    return {
+      name:      this.deliveredForm.value.name!,
+      document:  this.deliveredForm.value.document!,
+      signature: this.deliveredPad.getBase64(),
+    };
+  }
+
+  /** Firma la entrega y deja el comprobante para que quien recibe lo firme con su usuario. */
+  private prepareForReceiver(): void {
+    const errors: string[] = [];
+    const deliveredBy = this.readDeliveryPad(errors);
+    const receiver = this.receiverCtrl.value;
+
+    if (!receiver || typeof receiver === 'string') errors.push('Seleccione de la lista quién recibe.');
+
+    if (errors.length || !receiver || typeof receiver === 'string') {
+      this.errors.set(errors);
+      return;
+    }
+
+    this.errors.set([]);
+    this.confirming.set(true);
+
+    this.data.inventorySvc.signDelivery(this.data.document_id, {
+      receiver_user_id: receiver.id,
+      ...(deliveredBy ? { delivered_by: deliveredBy } : {}),
+    }).subscribe({
+      next: () => {
+        this.confirming.set(false);
+        this.defer(`Quedó pendiente de la firma de ${receiver.name}.`);
+      },
+      error: (err) => {
+        this.confirming.set(false);
+        this.showError(err, 'No se pudo dejar el comprobante para firma.');
+      },
     });
+  }
+
+  /** Cierra sin firmar: el comprobante queda en "Pendientes de firma". */
+  defer(message = 'Quedó pendiente de firma. Lo encuentra en "Pendientes de firma".'): void {
+    this.snack.open(message, 'OK', { duration: 6000 });
+    this.ref.close({ deferred: true } satisfies MovementDeferredResult);
+  }
+
+  cancelDocument(): void {
+    if (this.cancelling()) return;
+
+    const reason = this.cancelReason.value.trim();
+    if (reason.length < MIN_CANCEL_REASON) {
+      this.errors.set([`Indique el motivo de la anulación (mínimo ${MIN_CANCEL_REASON} caracteres).`]);
+      return;
+    }
+
+    this.errors.set([]);
+    this.cancelling.set(true);
+    this.data.inventorySvc.cancelDocument(this.data.document_id, reason).subscribe({
+      next: () => {
+        this.cancelling.set(false);
+        this.ref.close({ cancelled: true });
+      },
+      error: (err) => {
+        this.cancelling.set(false);
+        this.showError(err, 'No se pudo anular el comprobante.');
+      },
+    });
+  }
+
+  private showError(err: { status?: number; error?: { message?: string; errors?: Record<string, string[]> } }, fallback: string): void {
+    const fieldErrors = Object.values(err.error?.errors ?? {}).flat();
+    this.errors.set(fieldErrors.length ? fieldErrors : [err.error?.message || fallback]);
   }
 
   dismissEmailPrompt(): void {
