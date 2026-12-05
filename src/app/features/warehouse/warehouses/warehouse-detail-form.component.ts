@@ -21,6 +21,9 @@ import { FormErrorsComponent } from '../../../shared/components/form-errors/form
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PermissionDirective } from '../../../shared/directives/permission.directive';
+import { ManageSitesButtonComponent } from '../../../shared/sites/manage-sites-button.component';
+import { Site, selectableSites } from '../../../shared/sites/site.model';
+import { SitesService } from '../../../shared/sites/sites.service';
 
 @Component({
   selector: 'app-warehouse-detail-form',
@@ -30,7 +33,7 @@ import { PermissionDirective } from '../../../shared/directives/permission.direc
     MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule,
     MatSelectModule, MatSlideToggleModule, MatProgressSpinnerModule,
     MatExpansionModule, MatTooltipModule, MatDividerModule,
-    FormErrorsComponent, LoadingSpinnerComponent, PermissionDirective,
+    FormErrorsComponent, LoadingSpinnerComponent, PermissionDirective, ManageSitesButtonComponent,
   ],
   templateUrl: './warehouse-detail-form.component.html',
   styleUrl: './warehouse-detail-form.component.scss',
@@ -41,6 +44,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
   @Output() back = new EventEmitter<void>();
 
   private svc = inject(WarehouseService);
+  private sitesSvc = inject(SitesService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
   private fb = inject(FormBuilder);
@@ -54,6 +58,8 @@ export class WarehouseDetailFormComponent implements OnChanges {
   loadingCapacity = signal(false);
 
   openZoneIndex = signal<number | null>(null);
+
+  sites = signal<Site[]>([]);
 
   readonly zoneTypes = [
     { value: 'ambient', label: 'Ambiente' },
@@ -86,12 +92,45 @@ export class WarehouseDetailFormComponent implements OnChanges {
       if (this.warehouseId !== null) {
         this.loadWarehouse();
       }
+      this.loadSites();
+    }
+  }
+
+  /** Sedes elegibles: las activas más la que ya tiene el almacén. */
+  siteOptions(): Site[] {
+    return selectableSites(this.sites(), this.warehouse()?.site_id ?? null);
+  }
+
+  /**
+   * @param preferredId sede recién creada en la gestión de sedes, que queda elegida.
+   */
+  loadSites(preferredId: number | null = null): void {
+    this.sitesSvc.list().subscribe({
+      next: res => {
+        this.sites.set(res.data);
+        this.selectSite(preferredId);
+      },
+      error: err => this.snack.open(err.error?.message ?? 'No fue posible cargar las sedes', 'OK', { duration: 5000 }),
+    });
+  }
+
+  private selectSite(preferredId: number | null): void {
+    const control = this.form.get('site_id')!;
+    const options = this.siteOptions();
+    const wanted = preferredId ?? control.value ?? this.warehouse()?.site_id ?? null;
+
+    if (wanted !== null && options.some(s => s.id === wanted)) {
+      control.setValue(wanted);
+    } else {
+      // Un almacén nuevo con una sola sede posible no obliga a elegirla.
+      control.setValue(this.warehouseId === null && options.length === 1 ? options[0].id : null);
     }
   }
 
   private buildForm(): FormGroup {
     return this.fb.group({
       name:        ['', Validators.required],
+      site_id:     [null as number | null, Validators.required],
       address:     [null as string | null],
       description: [null as string | null],
       is_active:   [true],
@@ -130,6 +169,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
   private populateForm(wh: WarehouseDetail): void {
     this.form.patchValue({
       name: wh.name,
+      site_id: wh.site_id,
       address: wh.address, description: wh.description, is_active: wh.is_active,
     });
     (this.form.get('zones') as FormArray).clear();
@@ -261,6 +301,7 @@ export class WarehouseDetailFormComponent implements OnChanges {
     return {
       ...(code ? { code } : {}),
       name: v.name,
+      site_id: v.site_id,
       address: v.address || null,
       description: v.description || null,
       is_active: v.is_active,

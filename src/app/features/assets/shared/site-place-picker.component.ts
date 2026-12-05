@@ -8,18 +8,20 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { PermissionDirective } from '../../../shared/directives/permission.directive';
 import { AssetCatalogStore } from '../asset-catalog.store';
-import { AssetPlace, AssetSite } from '../assets.models';
-import { AssetPlaceDialogComponent, AssetSiteDialogComponent } from '../dialogs/asset-catalog-dialogs.component';
+import { ManageSitesButtonComponent } from '../../../shared/sites/manage-sites-button.component';
+import { SitePlace } from '../../../shared/sites/site.model';
+import { AssetPlaceDialogComponent } from '../dialogs/asset-catalog-dialogs.component';
 
 /**
  * Selección de ubicación en dos pasos: Sede → Sitio. El valor (id del sitio)
  * se escribe en `placeControl`; la sede es solo un filtro visual.
- * Quien tenga `activos_catalogos.crear` puede crear sede o sitio sin salir del formulario.
+ * Sin salir del formulario se pueden gestionar las sedes (permisos `sedes.*`) y
+ * crear sitios (`activos_catalogos.crear`).
  */
 @Component({
   selector: 'app-site-place-picker',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatButtonModule, MatIconModule, MatTooltipModule, PermissionDirective],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatButtonModule, MatIconModule, MatTooltipModule, PermissionDirective, ManageSitesButtonComponent],
   template: `
     <div class="picker">
       <mat-form-field appearance="outline">
@@ -29,12 +31,9 @@ import { AssetPlaceDialogComponent, AssetSiteDialogComponent } from '../dialogs/
             <mat-option [value]="s.id">{{ s.name }}</mat-option>
           }
         </mat-select>
-        <button *sgaPermission="'activos_catalogos.crear'" mat-icon-button matSuffix type="button"
-                matTooltip="Nueva sede" (click)="$event.stopPropagation(); createSite()">
-          <mat-icon>add</mat-icon>
-        </button>
+        <app-manage-sites-button matSuffix (managed)="onSitesManaged($event)"></app-manage-sites-button>
         @if (!store.sites().length) {
-          <mat-hint>No hay sedes registradas. Créela con el botón +</mat-hint>
+          <mat-hint>No hay sedes activas. Créela en «Gestionar sedes».</mat-hint>
         }
       </mat-form-field>
       <mat-form-field appearance="outline">
@@ -81,20 +80,28 @@ export class SitePlacePickerComponent implements OnInit {
     this.placeControl.markAsTouched();
   }
 
-  createSite(): void {
-    this.dialog.open(AssetSiteDialogComponent, { data: null, width: '480px' })
-      .afterClosed().subscribe((site: AssetSite | null) => {
-        if (!site) return;
-        this.store.load(true).subscribe(() => this.onSite(site.id));
-      });
+  /** Recarga las sedes; queda elegida la recién creada y se descarta la que ya no esté. */
+  onSitesManaged(createdId: number | null): void {
+    this.store.load(true).subscribe(() => {
+      const wanted = createdId ?? this.siteId();
+      if (!this.store.sites().some(s => s.id === wanted)) {
+        if (this.siteId() !== null) this.clear();
+      } else if (wanted !== this.siteId()) {
+        this.onSite(wanted!);
+      }
+    });
+  }
+
+  private clear(): void {
+    this.siteId.set(null);
+    this.placeControl.setValue(null);
   }
 
   createPlace(): void {
     const current = this.store.sites().find(s => s.id === this.siteId());
     if (!current) return;
-    const site: AssetSite = { id: current.id, name: current.name, address: null, is_active: true };
-    this.dialog.open(AssetPlaceDialogComponent, { data: { site, place: null }, width: '480px' })
-      .afterClosed().subscribe((place: AssetPlace | null) => {
+    this.dialog.open(AssetPlaceDialogComponent, { data: { site: current, place: null }, width: '480px' })
+      .afterClosed().subscribe((place: SitePlace | null) => {
         if (!place) return;
         this.store.load(true).subscribe(() => {
           this.placeControl.setValue(place.id);

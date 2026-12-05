@@ -4,11 +4,14 @@ import { Observable, forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/models/api-response.model';
+import { SiteRef } from '../../shared/sites/site.model';
 
 export interface Warehouse {
   id: number;
   code?: string;
   name: string;
+  site_id: number | null;
+  site?: SiteRef | null;
   address: string | null;
   description: string | null;
   is_active: boolean;
@@ -53,6 +56,7 @@ export interface WarehouseFormPayload {
   name: string;
   /** Los códigos existentes se envían al editar: sin ellos el servidor los regenera. */
   code?: string;
+  site_id: number;
   address?: string | null;
   description?: string | null;
   is_active?: boolean;
@@ -127,8 +131,9 @@ export class WarehouseService {
   private api = environment.apiUrl;
 
   // Warehouses
-  getWarehouses(filters: { search?: string; is_active?: string } = {}): Observable<ApiResponse<Warehouse[]>> {
+  getWarehouses(filters: { search?: string; is_active?: string; site_id?: number | null } = {}): Observable<ApiResponse<Warehouse[]>> {
     let params = new HttpParams();
+    if (filters.site_id) params = params.set('site_id', String(filters.site_id));
     if (filters.search) params = params.set('search', filters.search);
     if (filters.is_active !== undefined && filters.is_active !== '') params = params.set('is_active', filters.is_active);
     return this.http.get<ApiResponse<Warehouse[]>>(`${this.api}/warehouses`, { params });

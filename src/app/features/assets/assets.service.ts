@@ -6,10 +6,11 @@ import { ApiResponse, PaginatedResponse } from '../../core/models/api-response.m
 import { FileDownloadService } from '../../shared/services/file-download.service';
 import {
   Asset, AssetCategory, AssetComment, AssetDocument, AssetDocumentUpload, AssetFilterCatalogs, AssetFilters,
-  AssetImportResult, AssetLocationSegment, AssetMovement, AssetPayload, AssetSite, AssetPlace, AssetStatistics,
+  AssetImportResult, AssetLocationSegment, AssetMovement, AssetPayload, AssetStatistics,
   AssetStatus, AssetTechnicalProfile, AssetTransfer, AssetTransferPayload, AssetTransferStatus, AssetType,
   SignersPayload, compactParams,
 } from './assets.models';
+import { SitePlace } from '../../shared/sites/site.model';
 
 /** Inventario de activos: activos, catálogos, traslados, documentos, importación y reportes. */
 @Injectable({ providedIn: 'root' })
@@ -94,25 +95,10 @@ export class AssetsService {
     return this.http.delete<ApiResponse<null>>(`${this.api}/categories/${id}`);
   }
 
-  sites(onlyActive?: boolean): Observable<ApiResponse<AssetSite[]>> {
-    const params: Record<string, string> = onlyActive === undefined ? {} : { is_active: onlyActive ? '1' : '0' };
-    return this.http.get<ApiResponse<AssetSite[]>>(`${this.api}/sites`, { params });
-  }
-
-  saveSite(payload: { name: string; address?: string | null; is_active?: boolean }, id?: number): Observable<ApiResponse<AssetSite>> {
+  savePlace(payload: { site_id: number; name: string; is_active?: boolean }, id?: number): Observable<ApiResponse<SitePlace>> {
     return id
-      ? this.http.put<ApiResponse<AssetSite>>(`${this.api}/sites/${id}`, payload)
-      : this.http.post<ApiResponse<AssetSite>>(`${this.api}/sites`, payload);
-  }
-
-  deleteSite(id: number): Observable<ApiResponse<null>> {
-    return this.http.delete<ApiResponse<null>>(`${this.api}/sites/${id}`);
-  }
-
-  savePlace(payload: { site_id: number; name: string; is_active?: boolean }, id?: number): Observable<ApiResponse<AssetPlace>> {
-    return id
-      ? this.http.put<ApiResponse<AssetPlace>>(`${this.api}/places/${id}`, payload)
-      : this.http.post<ApiResponse<AssetPlace>>(`${this.api}/places`, payload);
+      ? this.http.put<ApiResponse<SitePlace>>(`${this.api}/places/${id}`, payload)
+      : this.http.post<ApiResponse<SitePlace>>(`${this.api}/places`, payload);
   }
 
   deletePlace(id: number): Observable<ApiResponse<null>> {

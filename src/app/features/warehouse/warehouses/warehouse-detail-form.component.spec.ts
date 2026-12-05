@@ -29,11 +29,13 @@ function open(warehouseId: number | null) {
 }
 
 const ok = (data: unknown) => ({ success: true, message: 'OK', data });
+const site = (id: number, active = true) => ({ id, name: `Sede ${id}`, address: null, is_active: active });
 
 describe('WarehouseDetailFormComponent', () => {
   it('al editar conserva los códigos del almacén, las zonas y las ubicaciones', () => {
     const { component, http } = open(1);
-    http.expectOne(`${BASE}/warehouses/1`).flush(ok({ id: 1, code: 'BC', name: 'Bodega', is_active: true }));
+    http.expectOne(`${BASE}/warehouses/1`).flush(ok({ id: 1, code: 'BC', name: 'Bodega', site_id: 2, is_active: true }));
+    http.expectOne(`${BASE}/sites`).flush(ok([site(1), site(2)]));
     http.expectOne(`${BASE}/warehouses/1/zones`).flush(ok([
       { id: 10, warehouse_id: 1, code: 'ZF', name: 'Zona fría', type: 'cold' },
     ]));
@@ -49,6 +51,7 @@ describe('WarehouseDetailFormComponent', () => {
 
     const body = http.expectOne(`${BASE}/warehouses/1`).request.body;
     expect(body.code).toBe('BC');
+    expect(body.site_id).toBe(2);
     expect(body.zones[0].code).toBe('ZF');
     expect(body.zones[0].locations[0].code).toBe('A1');
     expect(body.zones[1].code).toBeUndefined();
@@ -57,6 +60,7 @@ describe('WarehouseDetailFormComponent', () => {
 
   it('si no se puede eliminar una zona, muestra el motivo del servidor', () => {
     const { component, http } = open(null);
+    http.expectOne(`${BASE}/sites`).flush(ok([]));
     component.addZone();
     component.zonesArray.at(0).patchValue({ _existingId: 10, name: 'Zona fría' });
 
@@ -73,12 +77,30 @@ describe('WarehouseDetailFormComponent', () => {
 
   it('al crear no envía códigos', () => {
     const { component, http } = open(null);
+    http.expectOne(`${BASE}/sites`).flush(ok([site(1)]));
     component.form.patchValue({ name: 'Anexo' });
 
     component.save();
 
     const body = http.expectOne(`${BASE}/warehouses`).request.body;
     expect(body.code).toBeUndefined();
+    expect(body.site_id).toBe(1);
+    http.verify();
+  });
+
+  it('con varias sedes exige elegir una y deja elegida la recién creada', () => {
+    const { component, http } = open(null);
+    http.expectOne(`${BASE}/sites`).flush(ok([site(1), site(2), site(3, false)]));
+    component.form.patchValue({ name: 'Anexo' });
+
+    expect(component.siteOptions().map(s => s.id)).toEqual([1, 2]);
+    component.save();
+    http.expectNone(`${BASE}/warehouses`);
+
+    component.loadSites(4);
+    http.expectOne(`${BASE}/sites`).flush(ok([site(1), site(2), site(4)]));
+
+    expect(component.form.value.site_id).toBe(4);
     http.verify();
   });
 });

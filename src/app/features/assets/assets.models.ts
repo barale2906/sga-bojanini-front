@@ -1,4 +1,5 @@
 import { SignersFormPayload } from '../../shared/components/signers-form/signers-form.component';
+import { SiteRef } from '../../shared/sites/site.model';
 
 /**
  * Modelos del módulo de Activos (equipos biomédicos, de cómputo y bienes generales).
@@ -39,22 +40,6 @@ export interface AssetCategory {
   requires_maintenance: boolean;
   description: string | null;
   is_active: boolean;
-}
-
-export interface AssetPlace {
-  id: number;
-  site_id: number;
-  name: string;
-  is_active: boolean;
-  assets_count?: number;
-}
-
-export interface AssetSite {
-  id: number;
-  name: string;
-  address: string | null;
-  is_active: boolean;
-  places?: AssetPlace[];
 }
 
 export interface AssetFilterCatalogs {
@@ -127,6 +112,9 @@ export interface Asset {
   requires_maintenance: boolean | null;
   status: AssetStatus;
   status_label: string;
+  /** Sede a la que pertenece, también cuando está fuera de las instalaciones. */
+  site_id: number | null;
+  site: SiteRef | null;
   location: AssetLocation;
   responsible: UserRef | null;
   brand: string | null;
