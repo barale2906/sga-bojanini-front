@@ -43,7 +43,7 @@ const httpError = (status: number, error: unknown) => throwError(() => new HttpE
 describe('MovementConfirmDialogComponent — firma registrada y PIN', () => {
   let component: MovementConfirmDialogComponent;
   let http: HttpTestingController;
-  let inventorySvc: { confirmMovement: ReturnType<typeof vi.fn>; cancelPendingMovement: ReturnType<typeof vi.fn> };
+  let inventorySvc: Record<'confirmMovement' | 'cancelDocument' | 'signDelivery' | 'getReceivers', ReturnType<typeof vi.fn>>;
   let dialogRef: { close: ReturnType<typeof vi.fn> };
 
   /** Crea el diálogo y responde la consulta de "Mi firma" (sin renderizar la plantilla). */
@@ -61,7 +61,9 @@ describe('MovementConfirmDialogComponent — firma registrada y PIN', () => {
   beforeEach(() => {
     inventorySvc = {
       confirmMovement:       vi.fn(() => of({ success: true, message: '', data: { id: 42, status: 'confirmed', signatures: confirmedSignatures } })),
-      cancelPendingMovement: vi.fn(() => of({ success: true, message: '', data: null })),
+      cancelDocument: vi.fn(() => of({ success: true, message: '', data: null })),
+      signDelivery:   vi.fn(() => of({ success: true, message: '', data: null })),
+      getReceivers:   vi.fn(() => of({ success: true, message: '', data: [] })),
     };
     dialogRef = { close: vi.fn() };
 
@@ -276,6 +278,63 @@ describe('MovementConfirmDialogComponent — firma registrada y PIN', () => {
           signature_data: 'data:image/png;base64,RECEIVER', signed_at: '2026-10-16T17:05:00+00:00',
         },
       });
+    });
+  });
+
+  // ── Dejar pendiente y anular ────────────────────────────────
+  describe('firma posterior y anulación', () => {
+    it('"Firmar después" cierra sin confirmar ni anular', () => {
+      setup(mySignature);
+
+      component.defer();
+
+      expect(dialogRef.close).toHaveBeenCalledWith({ deferred: true });
+      expect(inventorySvc.confirmMovement).not.toHaveBeenCalled();
+      expect(inventorySvc.cancelDocument).not.toHaveBeenCalled();
+    });
+
+    it('firma la entrega y asigna a quien recibirá después', () => {
+      setup(mySignature);
+      component.receivedMode.set('user');
+      component.receiverCtrl.setValue({ id: 7, name: 'María López' });
+
+      component.confirm();
+
+      expect(inventorySvc.signDelivery).toHaveBeenCalledWith(42, { receiver_user_id: 7 });
+      expect(dialogRef.close).toHaveBeenCalledWith({ deferred: true });
+    });
+
+    it('no deja pendiente si no se eligió el receptor de la lista', () => {
+      setup(mySignature);
+      component.receivedMode.set('user');
+      component.receiverCtrl.setValue('Mar');
+
+      component.confirm();
+
+      expect(inventorySvc.signDelivery).not.toHaveBeenCalled();
+      expect(component.errors()).toEqual(['Seleccione de la lista quién recibe.']);
+    });
+
+    it('anular exige un motivo', () => {
+      setup(mySignature);
+
+      component.cancelDocument();
+      expect(inventorySvc.cancelDocument).not.toHaveBeenCalled();
+
+      component.cancelReason.setValue('No se entregó');
+      component.cancelDocument();
+      expect(inventorySvc.cancelDocument).toHaveBeenCalledWith(42, 'No se entregó');
+      expect(dialogRef.close).toHaveBeenCalledWith({ cancelled: true });
+    });
+
+    it('si la entrega ya está firmada no la vuelve a enviar', () => {
+      setup(null);
+      component.data.deliverySignedBy = 'Juan Pérez';
+      component.pinCtrl.setValue('483');
+
+      component.confirm();
+
+      expect(sentPayload()).toEqual({ received_by: { pin: '483' } });
     });
   });
 });

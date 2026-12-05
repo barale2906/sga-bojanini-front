@@ -6,6 +6,26 @@
 
   <span class="header__spacer"></span>
 
+  <!-- Movimientos sin firmar: visible mientras haya algo por resolver -->
+  @if (pendingSignatures.summary(); as s) {
+    @if (s.total > 0 || s.assigned_to_me > 0) {
+      <a
+        mat-button
+        routerLink="/pending-signatures"
+        class="header__pending"
+        [class.header__pending--warning]="s.warning > 0"
+        [class.header__pending--overdue]="s.overdue > 0"
+        [matTooltip]="s.overdue > 0 ? s.overdue + ' vencidos sin firmar' : 'Movimientos pendientes de firma'"
+      >
+        <mat-icon>{{ s.overdue > 0 ? 'error' : 'draw' }}</mat-icon>
+        <span class="header__pending-text">
+          Por firmar: {{ s.total > s.assigned_to_me ? s.total : s.assigned_to_me }}
+          @if (s.overdue > 0) { ({{ s.overdue }} vencidos) }
+        </span>
+      </a>
+    }
+  }
+
   <!-- Notifications -->
   <button
     mat-icon-button

@@ -20,7 +20,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { InventoryService, Batch, StockItem, Movement, MovementSignatureRecord, MovementDocument, CostCenter } from './inventory.service';
+import { InventoryService, Batch, StockItem, Movement, MovementSignatureRecord, MovementDocument, CostCenter, DocumentStatus } from './inventory.service';
+import { PendingSignatureService } from '../../core/services/pending-signature.service';
+import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { MovementPdfService, MovementPdfSignature } from '../../shared/services/movement-pdf.service';
 import { WarehouseService, Warehouse, Location } from '../warehouse/warehouse.service';
@@ -41,7 +43,7 @@ interface MovementRow {
   id: number | null;
   movement_document_id: number | null;
   doc_number: string | null;
-  doc_status: 'pending_signature' | 'confirmed' | null;
+  doc_status: DocumentStatus | null;
   movement_type: string;
   product_name: string;
   category_name: string;
@@ -88,7 +90,7 @@ const MOV_TYPE_ICONS: Record<string, string> = {
     MatInputModule, MatSelectModule, MatChipsModule, MatTooltipModule,
     MatDatepickerModule, MatProgressSpinnerModule,
     PageHeaderComponent, LoadingSpinnerComponent, PermissionDirective, DateFormatPipe,
-    ProductSearchComponent,
+    ProductSearchComponent, RouterModule,
   ],
   templateUrl: './inventory-page.component.html',
   styleUrl: './inventory-page.component.scss',
@@ -103,6 +105,7 @@ export class InventoryPageComponent implements OnInit {
   private router       = inject(Router);
   private movPdfSvc    = inject(MovementPdfService);
   protected authSvc    = inject(AuthService);
+  protected pendingSignatures = inject(PendingSignatureService);
 
   // Batches
   batches = signal<Batch[]>([]);
@@ -249,7 +252,8 @@ export class InventoryPageComponent implements OnInit {
       page,
       per_page: this.stockMeta().per_page,
     }).subscribe({
-      next: r => { this.stock.set((r.data ?? []).filter(s => s.available_quantity > 0)); this.stockMeta.set(r.meta); this.loading.set(false); },
+      next: r => { // Se muestra también lo que está totalmente apartado por pendientes de firma.
+        this.stock.set((r.data ?? []).filter(s => s.total_quantity > 0)); this.stockMeta.set(r.meta); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
   }

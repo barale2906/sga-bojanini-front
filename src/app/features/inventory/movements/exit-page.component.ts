@@ -17,7 +17,7 @@ import { WarehouseService, Warehouse } from '../../warehouse/warehouse.service';
 import { MedicalServicesService, MedicalService } from '../medical-services.service';
 import { Product } from '../../catalog/catalog.service';
 import { MovementPdfService } from '../../../shared/services/movement-pdf.service';
-import { MovementConfirmDialogComponent, MovementConfirmResult } from './movement-confirm-dialog.component';
+import { MovementConfirmDialogComponent, MovementConfirmResult, MovementDialogResult } from './movement-confirm-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { ProductSearchComponent } from '../../../shared/components/product-search/product-search.component';
 import { FormErrorsComponent } from '../../../shared/components/form-errors/form-errors.component';
@@ -379,7 +379,7 @@ export class ExitPageComponent implements OnInit {
               inventorySvc:  this.invSvc,
             },
           });
-          ref.afterClosed().subscribe((result: MovementConfirmResult | { cancelled: true } | undefined) => {
+          ref.afterClosed().subscribe((result: MovementDialogResult) => {
             if (result && 'confirmed' in result) {
               this._printAndNavigate(doc, result.delivered_by, result.received_by);
             } else {

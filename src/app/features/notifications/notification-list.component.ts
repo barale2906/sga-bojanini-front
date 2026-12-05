@@ -1,5 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
@@ -19,6 +20,7 @@ import { NotificationDetailComponent } from './notification-detail.component';
   standalone: true,
   imports: [
     CommonModule,
+    RouterModule,
     MatButtonModule,
     MatIconModule,
     MatChipsModule,
@@ -83,6 +85,10 @@ export class NotificationListComponent implements OnInit {
 
   isReportReady(notif: SgaNotification): boolean {
     return notif.data?.['type'] === 'report_ready';
+  }
+
+  isSignatureNotice(notif: SgaNotification): boolean {
+    return notif.type === 'pending_signatures' || notif.type === 'reception_signature_requested';
   }
 
   downloadReport(notif: SgaNotification): void {

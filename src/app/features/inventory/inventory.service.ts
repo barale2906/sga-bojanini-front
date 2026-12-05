@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, PaginatedResponse } from '../../core/models/api-response.model';
 
@@ -35,6 +35,10 @@ export interface BatchDetail {
   total_quantity_available?: number;
   status: 'active' | 'expired' | 'depleted';
   days_until_expiry: number | null;
+  /** Con filtro `warehouse_id`: apartado por movimientos pendientes de firma. */
+  quantity_reserved?: number | null;
+  /** Con filtro `warehouse_id`: lo que se puede tomar (saldo menos apartado). */
+  quantity_free?: number | null;
   /** Comentario registrado al dar entrada al lote */
   notes?: string | null;
   received_at: string;
@@ -110,6 +114,35 @@ export interface MovementSignatureRecord {
   signature_data?: string;
 }
 
+export type DocumentStatus = 'pending_signature' | 'confirmed' | 'cancelled';
+
+export interface ReceiverOption {
+  id: number;
+  name: string;
+}
+
+export interface SignDeliveryPayload {
+  receiver_user_id: number;
+  /** Omitido → firma registrada del usuario autenticado. */
+  delivered_by?: PadSignerPayload;
+}
+
+export interface PendingSummary {
+  total: number;
+  warning: number;
+  overdue: number;
+  assigned_to_me: number;
+  warning_days: number;
+  overdue_days: number;
+}
+
+export interface PendingFilters {
+  warehouse_id?: number;
+  level?: 'warning' | 'overdue';
+  per_page?: number;
+  page?: number;
+}
+
 /**
  * Documento de movimiento — agrupa una o varias líneas de producto bajo un único comprobante.
  * Respuesta de POST /movements/exit|entry|transfer y GET /movement-documents/{id}.
@@ -118,7 +151,15 @@ export interface MovementDocument {
   id: number;
   document_number: string;
   document_type: string;
-  status: 'pending_signature' | 'confirmed';
+  status: DocumentStatus;
+  days_pending?: number | null;
+  alert_level?: 'warning' | 'overdue' | null;
+  assigned_receiver_id?: number | null;
+  assigned_receiver_name?: string | null;
+  delivery_signed?: boolean | null;
+  cancelled_at?: string | null;
+  cancelled_by_name?: string | null;
+  cancel_reason?: string | null;
   warehouse_id: number;
   warehouse_name: string | null;
   warehouse_to_id: number | null;
@@ -187,7 +228,7 @@ export interface Movement {
   batch_lot_number: string | null;
   batch_expiration_date: string | null;
   user_name: string;
-  status?: 'pending_signature' | 'confirmed';
+  status?: DocumentStatus;
   signatures?: MovementSignatureRecord[] | null;
   cost_center_id?: number | null;
   service_id?: number | null;
@@ -226,6 +267,14 @@ export interface InitialEntriesImportResult {
   success: number;
   failed: number;
   errors: { row: number; errors: Record<string, string[]> }[];
+}
+
+/**
+ * En los selectores de lote lo "disponible" es lo libre: lo apartado por
+ * movimientos pendientes de firma no se puede volver a tomar.
+ */
+function withFreeQuantity(batch: BatchDetail): BatchDetail {
+  return batch.quantity_free == null ? batch : { ...batch, quantity_available: batch.quantity_free };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -273,7 +322,9 @@ export class InventoryService {
     let params = new HttpParams();
     if (availableForExit) params = params.set('available_for_exit', '1');
     if (warehouseId) params = params.set('warehouse_id', String(warehouseId));
-    return this.http.get<ApiResponse<BatchDetail[]>>(`${this.api}/generic-products/${productId}/batches`, { params });
+    return this.http
+      .get<ApiResponse<BatchDetail[]>>(`${this.api}/generic-products/${productId}/batches`, { params })
+      .pipe(map((res) => ({ ...res, data: (res.data ?? []).map(withFreeQuantity) })));
   }
 
   /**
@@ -339,7 +390,7 @@ export class InventoryService {
     movement_type?: string;
     cost_center_id?: number;
     cost_center_type?: 'internal' | 'external';
-    status?: 'pending_signature' | 'confirmed';
+    status?: DocumentStatus;
     notes?: string;
     date_from?: string;
     date_to?: string;
@@ -404,9 +455,46 @@ export class InventoryService {
     return this.http.post<ApiResponse<MovementDocument>>(`${this.api}/movement-documents/${id}/confirm`, payload);
   }
 
-  /** Cancela un documento pendiente de firma (id = movement_document.id). */
-  cancelPendingMovement(id: number): Observable<ApiResponse<null>> {
-    return this.http.delete<ApiResponse<null>>(`${this.api}/movement-documents/${id}/pending`);
+  /** Anula un documento pendiente de firma; el registro se conserva con el motivo. */
+  cancelDocument(id: number, reason: string): Observable<ApiResponse<MovementDocument>> {
+    return this.http.post<ApiResponse<MovementDocument>>(`${this.api}/movement-documents/${id}/cancel`, { reason });
+  }
+
+  // ── Pendientes de firma ─────────────────────────────────────────
+
+  getPendingSignatures(f: PendingFilters = {}): Observable<PaginatedResponse<MovementDocument>> {
+    let p = new HttpParams();
+    if (f.warehouse_id) p = p.set('warehouse_id', String(f.warehouse_id));
+    if (f.level)        p = p.set('level', f.level);
+    if (f.per_page)     p = p.set('per_page', String(f.per_page));
+    if (f.page)         p = p.set('page', String(f.page));
+    return this.http.get<PaginatedResponse<MovementDocument>>(`${this.api}/movement-documents/pending-signatures`, { params: p });
+  }
+
+  /** Comprobantes que esperan mi firma de recepción. */
+  getAssignedToMe(): Observable<PaginatedResponse<MovementDocument>> {
+    const params = new HttpParams().set('per_page', '100');
+    return this.http.get<PaginatedResponse<MovementDocument>>(`${this.api}/movement-documents/assigned-to-me`, { params });
+  }
+
+  getReceptionDocument(id: number): Observable<ApiResponse<MovementDocument>> {
+    return this.http.get<ApiResponse<MovementDocument>>(`${this.api}/movement-documents/${id}/reception`);
+  }
+
+  getReceivers(search: string): Observable<ApiResponse<ReceiverOption[]>> {
+    const params = new HttpParams().set('search', search);
+    return this.http.get<ApiResponse<ReceiverOption[]>>(`${this.api}/movement-documents/receivers`, { params });
+  }
+
+  /** Firma de entrega y asignación de quien recibe; el documento sigue pendiente. */
+  signDelivery(id: number, payload: SignDeliveryPayload): Observable<ApiResponse<MovementDocument>> {
+    return this.http.post<ApiResponse<MovementDocument>>(`${this.api}/movement-documents/${id}/sign-delivery`, payload);
+  }
+
+  /** Firma de recepción desde mi sesión. Sin `received_by` usa mi firma registrada. */
+  signReception(id: number, received_by?: PadSignerPayload): Observable<ApiResponse<MovementDocument>> {
+    return this.http.post<ApiResponse<MovementDocument>>(
+      `${this.api}/movement-documents/${id}/sign-reception`, received_by ? { received_by } : {});
   }
 
   /** Busca usuarios internos activos por nombre o email. */
