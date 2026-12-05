@@ -79,7 +79,8 @@ export class UserListComponent implements OnInit {
 
   loadUsers(page = 1): void {
     this.loading.set(true);
-    const { search, is_active } = this.filters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { search, is_active } = this.filters.getRawValue();
 
     this.userService.getAll({
       search: search || undefined,

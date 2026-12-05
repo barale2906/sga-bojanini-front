@@ -65,7 +65,8 @@ export class AuditPageComponent implements OnInit {
 
   load(page = 1): void {
     this.loading.set(true);
-    const { action, auditable_type, date_from, date_to } = this.filters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { action, auditable_type, date_from, date_to } = this.filters.getRawValue();
     let p = new HttpParams().set('per_page', String(this.meta().per_page)).set('page', String(page));
     if (action) p = p.set('action', action);
     if (auditable_type) p = p.set('auditable_type', auditable_type);
