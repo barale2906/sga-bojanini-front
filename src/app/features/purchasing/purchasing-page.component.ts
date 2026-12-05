@@ -169,7 +169,8 @@ export class PurchasingPageComponent implements OnInit {
 
   loadOrders(page = 1): void {
     this.loading.set(true);
-    const { status } = this.filters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { status } = this.filters.getRawValue();
     this.svc.getOrders({ status: status || undefined, order_type: 'purchase', per_page: this.meta().per_page, page }).subscribe({
       next: r => {
         // Doble filtro: parámetro al backend + filtro local por código/tipo

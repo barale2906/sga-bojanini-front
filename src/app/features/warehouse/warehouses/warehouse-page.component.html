@@ -24,6 +24,7 @@
         <mat-option value="false">Inactivos</mat-option>
       </mat-select>
     </mat-form-field>
+    <app-manage-sites-button label="Sedes" (managed)="onSitesManaged()"></app-manage-sites-button>
     <button *sgaPermission="'almacenes.crear'" mat-raised-button color="primary" (click)="openCreate()">
       <mat-icon>add</mat-icon> Nuevo Almacén
     </button>
@@ -76,7 +77,9 @@
       <tr mat-row *matRowDef="let row; columns: whCols;" class="table-row"
           (click)="openDetail(row)"></tr>
       <tr class="mat-row" *matNoDataRow>
-        <td class="no-data" [attr.colspan]="whCols.length">Sin almacenes registrados</td>
+        <td class="no-data" [attr.colspan]="whCols.length">
+          {{ filtered() ? 'Ningún almacén coincide con los filtros' : 'Sin almacenes registrados' }}
+        </td>
       </tr>
     </table>
   </div>

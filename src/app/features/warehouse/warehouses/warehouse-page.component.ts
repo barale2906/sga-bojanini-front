@@ -16,6 +16,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { PermissionDirective } from '../../../shared/directives/permission.directive';
+import { ManageSitesButtonComponent } from '../../../shared/sites/manage-sites-button.component';
 import { Site } from '../../../shared/sites/site.model';
 import { SitesService } from '../../../shared/sites/sites.service';
 import { WarehouseDetailFormComponent } from './warehouse-detail-form.component';
@@ -29,7 +30,7 @@ type PageView = 'list' | 'form';
     CommonModule, ReactiveFormsModule, MatTableModule,
     MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule,
     MatSelectModule, MatTooltipModule,
-    PageHeaderComponent, LoadingSpinnerComponent, PermissionDirective,
+    PageHeaderComponent, LoadingSpinnerComponent, PermissionDirective, ManageSitesButtonComponent,
     WarehouseDetailFormComponent,
   ],
   templateUrl: './warehouse-page.component.html',
@@ -45,6 +46,8 @@ export class WarehousePageComponent implements OnInit {
   warehouses = signal<Warehouse[]>([]);
   loading    = signal(false);
   sites      = signal<Site[]>([]);
+  /** Si el listado mostrado se pidió con algún filtro. */
+  filtered   = signal(false);
 
   view               = signal<PageView>('list');
   editingWarehouseId = signal<number | null>(null); // null = create
@@ -66,7 +69,10 @@ export class WarehousePageComponent implements OnInit {
 
   loadWarehouses(): void {
     this.loading.set(true);
-    const { search, site_id, is_active } = this.whFilters.value;
+    // getRawValue: cuando avisa un control, `whFilters.value` todavía tiene el
+    // valor anterior y el listado se filtraba con la selección previa.
+    const { search, site_id, is_active } = this.whFilters.getRawValue();
+    this.filtered.set(!!(search || site_id || is_active));
     this.svc.getWarehouses({ search: search || undefined, site_id, is_active: is_active || undefined }).subscribe({
       next: r => { this.warehouses.set(r.data ?? []); this.loading.set(false); },
       error: () => this.loading.set(false),
@@ -75,7 +81,25 @@ export class WarehousePageComponent implements OnInit {
 
   /** Solo alimenta el filtro: si falla, el listado sigue disponible. */
   loadSites(): void {
-    this.sitesSvc.list().subscribe({ next: r => this.sites.set(r.data ?? []), error: () => this.sites.set([]) });
+    this.sitesSvc.list().subscribe({
+      next: r => {
+        this.sites.set(r.data ?? []);
+        this.dropMissingSiteFilter();
+      },
+      error: () => this.sites.set([]),
+    });
+  }
+
+  /** Tras gestionar sedes cambian el filtro y los nombres del listado. */
+  onSitesManaged(): void {
+    this.loadSites();
+    this.loadWarehouses();
+  }
+
+  /** Quita el filtro por una sede que ya no existe (esto recarga el listado). */
+  private dropMissingSiteFilter(): void {
+    const control = this.whFilters.get('site_id')!;
+    if (control.value && !this.sites().some(s => s.id === control.value)) control.setValue(null);
   }
 
   openCreate(): void {

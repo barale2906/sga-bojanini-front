@@ -31,9 +31,6 @@ export interface SitePayload {
   is_active?: boolean;
 }
 
-/** Permisos con los que se puede abrir la gestión de sedes. */
-export const MANAGE_SITE_PERMISSIONS = ['sedes.crear', 'sedes.editar', 'sedes.eliminar'];
-
 /**
  * Sedes que se pueden elegir: las activas y, aunque esté inactiva, la que el
  * registro ya tiene.

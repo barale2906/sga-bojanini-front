@@ -25,13 +25,19 @@ export class AuthService {
       try {
         this.currentUser.set(JSON.parse(saved));
         this.startTokenRefresh();
-        this.menuService.loadMenu().subscribe();
-        // Refrescar permisos desde el servidor sin bloquear el inicio
-        this.getMe().subscribe({ error: () => {} });
+        // Menú y permisos al día sin bloquear el inicio. Se piden cuando el
+        // servicio ya existe: el interceptor lo inyecta y, dentro del
+        // constructor, la petición fallaba por dependencia circular.
+        queueMicrotask(() => this.refreshSessionData());
       } catch {
         this.clearSession();
       }
     }
+  }
+
+  private refreshSessionData(): void {
+    this.menuService.loadMenu().subscribe({ error: () => {} });
+    this.getMe().subscribe({ error: () => {} });
   }
 
   login(email: string, password: string): Observable<ApiResponse<LoginResponse>> {

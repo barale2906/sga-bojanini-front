@@ -124,7 +124,8 @@ export class CatalogPageComponent implements OnInit {
   // ── Loaders ────────────────────────────────────────────────
 
   loadCategories(): void {
-    const { search, is_active } = this.catFilters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { search, is_active } = this.catFilters.getRawValue();
     this.svc.getCategories({ search: search || undefined, is_active: is_active || undefined })
       .subscribe({ next: r => this.categories.set(r.data ?? []), error: () => {} });
   }
@@ -137,7 +138,8 @@ export class CatalogPageComponent implements OnInit {
 
   loadProducts(): void {
     this.loading.set(true);
-    const { search, category_id, product_type, is_active } = this.prodFilters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { search, category_id, product_type, is_active } = this.prodFilters.getRawValue();
     this.svc.getProducts({
       search: search || undefined,
       category_id: category_id ? Number(category_id) : undefined,
@@ -150,7 +152,8 @@ export class CatalogPageComponent implements OnInit {
   }
 
   loadSuppliers(): void {
-    const { search, is_active } = this.suppFilters.value;
+    // getRawValue: cuando avisa un control, `.value` del grupo aún tiene el anterior.
+    const { search, is_active } = this.suppFilters.getRawValue();
     this.svc.getSuppliers({ search: search || undefined, is_active: is_active || undefined })
       .subscribe({ next: r => this.suppliers.set(r.data ?? []), error: () => {} });
   }
