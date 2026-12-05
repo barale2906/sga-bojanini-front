@@ -30,7 +30,7 @@
         </h3>
 
         <mat-form-field appearance="outline" class="dfw-field dfw-field--full">
-          <mat-label>Nombre *</mat-label>
+          <mat-label>Nombre</mat-label>
           <input matInput formControlName="name" />
           @if (form.get('name')?.hasError('required') && form.get('name')?.touched) {
             <mat-error>Requerido</mat-error>
@@ -38,7 +38,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="dfw-field dfw-field--full">
-          <mat-label>Sede *</mat-label>
+          <mat-label>Sede</mat-label>
           <mat-select formControlName="site_id">
             @for (s of siteOptions(); track s.id) {
               <mat-option [value]="s.id">{{ s.name }}{{ s.address ? ' — ' + s.address : '' }}{{ s.is_active ? '' : ' (inactiva)' }}</mat-option>
