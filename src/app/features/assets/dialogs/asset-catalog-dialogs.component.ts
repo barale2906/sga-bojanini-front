@@ -10,7 +10,8 @@ import { Observable } from 'rxjs';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { FormErrorsComponent } from '../../../shared/components/form-errors/form-errors.component';
 import { AssetsService } from '../assets.service';
-import { AssetCategory, AssetPlace, AssetSite, AssetType } from '../assets.models';
+import { AssetCategory, AssetType } from '../assets.models';
+import { Site, SitePlace } from '../../../shared/sites/site.model';
 
 /** Manejo común de guardado y errores para los diálogos de catálogos. */
 abstract class CatalogDialog<T> {
@@ -107,54 +108,9 @@ export class AssetCategoryDialogComponent extends CatalogDialog<AssetCategory> {
   }
 }
 
-@Component({
-  selector: 'app-asset-site-dialog',
-  standalone: true,
-  imports: DIALOG_IMPORTS,
-  template: `
-    <h2 mat-dialog-title>{{ site ? 'Editar sede' : 'Nueva sede' }}</h2>
-    <mat-dialog-content>
-      <app-form-errors [errors]="errors()"></app-form-errors>
-      <form [formGroup]="form" class="form-col form-col--wide">
-        <mat-form-field appearance="outline">
-          <mat-label>Nombre *</mat-label>
-          <input matInput formControlName="name" maxlength="120" placeholder="Clínica, Edificio 2…">
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Dirección</mat-label>
-          <input matInput formControlName="address">
-        </mat-form-field>
-        @if (site) {
-          <mat-slide-toggle formControlName="is_active" color="primary">Activa</mat-slide-toggle>
-        }
-      </form>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button [mat-dialog-close]="null">Cancelar</button>
-      <button mat-raised-button color="primary" (click)="save()" [disabled]="form.invalid || saving()">Guardar</button>
-    </mat-dialog-actions>
-  `,
-  styleUrl: './asset-dialogs.scss',
-})
-export class AssetSiteDialogComponent extends CatalogDialog<AssetSite> {
-  site: AssetSite | null = inject(MAT_DIALOG_DATA);
-
-  form = this.fb.group({
-    name: [this.site?.name ?? '', [Validators.required, Validators.maxLength(120)]],
-    address: [this.site?.address ?? ''],
-    is_active: [this.site?.is_active ?? true],
-  });
-
-  save(): void {
-    if (this.form.invalid || this.saving()) return;
-    const v = this.form.getRawValue();
-    this.persist(this.svc.saveSite({ name: v.name!.trim(), address: v.address || null, is_active: v.is_active! }, this.site?.id));
-  }
-}
-
 export interface AssetPlaceDialogData {
-  site: AssetSite;
-  place: AssetPlace | null;
+  site: Pick<Site, 'id' | 'name'>;
+  place: SitePlace | null;
 }
 
 @Component({
@@ -182,7 +138,7 @@ export interface AssetPlaceDialogData {
   `,
   styleUrl: './asset-dialogs.scss',
 })
-export class AssetPlaceDialogComponent extends CatalogDialog<AssetPlace> {
+export class AssetPlaceDialogComponent extends CatalogDialog<SitePlace> {
   data: AssetPlaceDialogData = inject(MAT_DIALOG_DATA);
 
   form = this.fb.group({

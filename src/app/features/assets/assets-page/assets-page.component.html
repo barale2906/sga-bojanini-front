@@ -144,6 +144,7 @@
             <td mat-cell *matCellDef="let a">
               @if (a.location.is_off_premises) {
                 <span class="off-premises"><mat-icon>logout</mat-icon> {{ a.location.off_premises_location }}</span>
+                <div class="sub">{{ a.site?.name }}</div>
               } @else {
                 {{ a.location.place_name }}
                 <div class="sub">{{ a.location.site_name }}</div>
@@ -347,7 +348,7 @@
       <section>
         <div class="section-head">
           <h3>Sedes y sitios</h3>
-          <button *sgaPermission="'activos_catalogos.crear'" mat-stroked-button color="primary" (click)="openSite()">
+          <button *sgaPermission="'sedes.crear'" mat-stroked-button color="primary" (click)="openSite()">
             <mat-icon>add</mat-icon> Nueva sede
           </button>
         </div>
@@ -360,8 +361,8 @@
               @if (!site.is_active) { <app-tone-chip label="Inactiva" tone="muted"></app-tone-chip> }
               <span class="spacer"></span>
               <button *sgaPermission="'activos_catalogos.crear'" mat-button color="primary" (click)="openPlace(site)"><mat-icon>add</mat-icon> Sitio</button>
-              <button *sgaPermission="'activos_catalogos.editar'" mat-icon-button (click)="openSite(site)"><mat-icon>edit</mat-icon></button>
-              <button *sgaPermission="'activos_catalogos.eliminar'" mat-icon-button color="warn" (click)="deleteCatalog('site', site.id, site.name)"><mat-icon>delete</mat-icon></button>
+              <button *sgaPermission="'sedes.editar'" mat-icon-button (click)="openSite(site)"><mat-icon>edit</mat-icon></button>
+              <button *sgaPermission="'sedes.eliminar'" mat-icon-button color="warn" (click)="deleteCatalog('site', site.id, site.name)"><mat-icon>delete</mat-icon></button>
             </div>
             <div class="places">
               @for (place of site.places ?? []; track place.id) {

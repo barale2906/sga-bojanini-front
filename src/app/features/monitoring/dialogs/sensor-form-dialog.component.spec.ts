@@ -33,7 +33,7 @@ function create(data: SensorFormDialogData) {
 }
 
 describe('SensorFormDialogComponent', () => {
-  const warehouses = [{ id: 1, name: 'Bodega', address: null, description: null, is_active: true }];
+  const warehouses = [{ id: 1, name: 'Bodega', site_id: 1, address: null, description: null, is_active: true }];
 
   it('al editar conserva el código del equipo (lo usan los dispositivos IoT)', () => {
     const { component, http } = create({ sensor: SENSOR, zones: [ZONE], warehouses });

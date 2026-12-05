@@ -13,6 +13,7 @@
         {{ a.category?.name }} · {{ a.asset_type_label }}
         · <mat-icon class="inline-icon">place</mat-icon>
         @if (a.location.is_off_premises) {
+          @if (a.site) { {{ a.site.name }} · }
           <span class="off">Fuera de las instalaciones: {{ a.location.off_premises_location }}</span>
         } @else {
           {{ a.location.site_name }} → {{ a.location.place_name }}

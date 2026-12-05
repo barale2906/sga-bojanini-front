@@ -38,6 +38,22 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="dfw-field dfw-field--full">
+          <mat-label>Sede *</mat-label>
+          <mat-select formControlName="site_id">
+            @for (s of siteOptions(); track s.id) {
+              <mat-option [value]="s.id">{{ s.name }}{{ s.address ? ' — ' + s.address : '' }}{{ s.is_active ? '' : ' (inactiva)' }}</mat-option>
+            }
+          </mat-select>
+          <app-manage-sites-button matSuffix (managed)="loadSites($event)"></app-manage-sites-button>
+          @if (!siteOptions().length) {
+            <mat-hint>No hay sedes activas. Créela en «Gestionar sedes».</mat-hint>
+          }
+          @if (form.get('site_id')?.hasError('required') && form.get('site_id')?.touched) {
+            <mat-error>Requerido</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="dfw-field dfw-field--full">
           <mat-label>Dirección</mat-label>
           <input matInput formControlName="address" />
         </mat-form-field>

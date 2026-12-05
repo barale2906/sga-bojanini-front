@@ -24,7 +24,7 @@ import { PermissionDirective } from '../../../shared/directives/permission.direc
 import { AssetsService } from '../assets.service';
 import { AssetCatalogStore } from '../asset-catalog.store';
 import {
-  ASSET_STATUS_TONE, Asset, AssetCategory, AssetFilters, AssetSite, AssetStatistics, AssetStatus, AssetTransfer,
+  ASSET_STATUS_TONE, Asset, AssetCategory, AssetFilters, AssetStatistics, AssetStatus, AssetTransfer,
   AssetTransferStatus, AssetType,
 } from '../assets.models';
 import { ToneChipComponent } from '../shared/tone-chip.component';
@@ -34,8 +34,11 @@ import { AssetTransferDialogComponent } from '../dialogs/asset-transfer-dialog.c
 import { AssetTransferConfirmDialogComponent } from '../dialogs/asset-transfer-confirm-dialog.component';
 import { AssetImportDialogComponent } from '../dialogs/asset-import-dialog.component';
 import {
-  AssetCategoryDialogComponent, AssetPlaceDialogComponent, AssetSiteDialogComponent,
+  AssetCategoryDialogComponent, AssetPlaceDialogComponent,
 } from '../dialogs/asset-catalog-dialogs.component';
+import { SiteFormDialogComponent } from '../../../shared/sites/site-form-dialog.component';
+import { Site } from '../../../shared/sites/site.model';
+import { SitesService } from '../../../shared/sites/sites.service';
 
 const TAB_KEYS = ['inventory', 'transfers', 'catalogs'] as const;
 
@@ -57,6 +60,7 @@ const TAB_KEYS = ['inventory', 'transfers', 'catalogs'] as const;
 })
 export class AssetsPageComponent implements OnInit {
   private svc = inject(AssetsService);
+  private sitesSvc = inject(SitesService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
   private fb = inject(FormBuilder);
@@ -96,7 +100,7 @@ export class AssetsPageComponent implements OnInit {
 
   // ── Catálogos ─────────────────────────────────────────────────────────────
   categories = signal<AssetCategory[]>([]);
-  sites = signal<AssetSite[]>([]);
+  sites = signal<Site[]>([]);
   categoryCols = ['code', 'name', 'type', 'status', 'actions'];
 
   ngOnInit(): void {
@@ -312,7 +316,7 @@ export class AssetsPageComponent implements OnInit {
 
   loadCatalogs(): void {
     this.svc.categories().subscribe({ next: res => this.categories.set(res.data) });
-    this.svc.sites().subscribe({ next: res => this.sites.set(res.data) });
+    this.sitesSvc.list().subscribe({ next: res => this.sites.set(res.data) });
   }
 
   private afterCatalogChange(message: string): void {
@@ -326,12 +330,12 @@ export class AssetsPageComponent implements OnInit {
       .afterClosed().subscribe(saved => saved && this.afterCatalogChange(category ? 'Categoría actualizada' : 'Categoría creada'));
   }
 
-  openSite(site?: AssetSite): void {
-    this.dialog.open(AssetSiteDialogComponent, { data: site ?? null, width: '480px' })
+  openSite(site?: Site): void {
+    this.dialog.open(SiteFormDialogComponent, { data: site ?? null, width: '480px' })
       .afterClosed().subscribe(saved => saved && this.afterCatalogChange(site ? 'Sede actualizada' : 'Sede creada'));
   }
 
-  openPlace(site: AssetSite, place?: NonNullable<AssetSite['places']>[number]): void {
+  openPlace(site: Site, place?: NonNullable<Site['places']>[number]): void {
     this.dialog.open(AssetPlaceDialogComponent, { data: { site, place: place ?? null }, width: '480px' })
       .afterClosed().subscribe(saved => saved && this.afterCatalogChange(place ? 'Sitio actualizado' : 'Sitio creado'));
   }
@@ -343,7 +347,7 @@ export class AssetsPageComponent implements OnInit {
       width: '440px',
     }).afterClosed().subscribe(ok => {
       if (!ok) return;
-      const request$ = kind === 'category' ? this.svc.deleteCategory(id) : kind === 'site' ? this.svc.deleteSite(id) : this.svc.deletePlace(id);
+      const request$ = kind === 'category' ? this.svc.deleteCategory(id) : kind === 'site' ? this.sitesSvc.delete(id) : this.svc.deletePlace(id);
       request$.subscribe({
         next: () => this.afterCatalogChange('Registro eliminado'),
         error: err => this.snack.open(err.error?.message ?? 'No fue posible eliminar', 'OK', { duration: 5000 }),

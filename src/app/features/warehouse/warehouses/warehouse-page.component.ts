@@ -16,6 +16,8 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { PermissionDirective } from '../../../shared/directives/permission.directive';
+import { Site } from '../../../shared/sites/site.model';
+import { SitesService } from '../../../shared/sites/sites.service';
 import { WarehouseDetailFormComponent } from './warehouse-detail-form.component';
 
 type PageView = 'list' | 'form';
@@ -35,21 +37,26 @@ type PageView = 'list' | 'form';
 })
 export class WarehousePageComponent implements OnInit {
   private svc    = inject(WarehouseService);
+  private sitesSvc = inject(SitesService);
   private dialog = inject(MatDialog);
   private snack  = inject(MatSnackBar);
   private fb     = inject(FormBuilder);
 
   warehouses = signal<Warehouse[]>([]);
   loading    = signal(false);
+  sites      = signal<Site[]>([]);
 
   view               = signal<PageView>('list');
   editingWarehouseId = signal<number | null>(null); // null = create
 
-  whCols    = ['actions', 'name', 'address', 'is_active'];
-  whFilters = this.fb.group({ search: [''], is_active: [''] });
+  whCols    = ['actions', 'name', 'site', 'address', 'is_active'];
+  whFilters = this.fb.group({ search: [''], site_id: [null as number | null], is_active: [''] });
 
   ngOnInit(): void {
+    this.loadSites();
     this.loadWarehouses();
+    this.whFilters.get('site_id')!.valueChanges
+      .subscribe(() => this.loadWarehouses());
     this.whFilters.get('search')!.valueChanges
       .pipe(debounceTime(400), distinctUntilChanged())
       .subscribe(() => this.loadWarehouses());
@@ -59,11 +66,16 @@ export class WarehousePageComponent implements OnInit {
 
   loadWarehouses(): void {
     this.loading.set(true);
-    const { search, is_active } = this.whFilters.value;
-    this.svc.getWarehouses({ search: search || undefined, is_active: is_active || undefined }).subscribe({
+    const { search, site_id, is_active } = this.whFilters.value;
+    this.svc.getWarehouses({ search: search || undefined, site_id, is_active: is_active || undefined }).subscribe({
       next: r => { this.warehouses.set(r.data ?? []); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
+  }
+
+  /** Solo alimenta el filtro: si falla, el listado sigue disponible. */
+  loadSites(): void {
+    this.sitesSvc.list().subscribe({ next: r => this.sites.set(r.data ?? []), error: () => this.sites.set([]) });
   }
 
   openCreate(): void {
@@ -78,11 +90,15 @@ export class WarehousePageComponent implements OnInit {
 
   onSaved(): void {
     this.view.set('list');
+    this.loadSites();
     this.loadWarehouses();
   }
 
   onBack(): void {
     this.view.set('list');
+    // En el formulario pudieron cambiar las sedes.
+    this.loadSites();
+    this.loadWarehouses();
   }
 
   deleteWarehouse(wh: Warehouse): void {
