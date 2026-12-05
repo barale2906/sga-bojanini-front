@@ -198,6 +198,12 @@ export interface SanitaryRegistration {
 
 // ── Service ──────────────────────────────────────────────────────
 
+/**
+ * Proveedores y unidades comparan estos filtros como texto en el servidor:
+ * `true` y `false` no sirven, hay que enviar `1` o `0`.
+ */
+const asFlag = (value: string): string => (value === 'true' ? '1' : value === 'false' ? '0' : value);
+
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
   private http = inject(HttpClient);
@@ -238,8 +244,8 @@ export class CatalogService {
   getUnits(filters: { search?: string; is_active?: string; is_base?: string } = {}): Observable<ApiResponse<UnitOfMeasure[]>> {
     let params = new HttpParams();
     if (filters.search) params = params.set('search', filters.search);
-    if (filters.is_active !== undefined && filters.is_active !== '') params = params.set('is_active', filters.is_active);
-    if (filters.is_base !== undefined && filters.is_base !== '') params = params.set('is_base', filters.is_base);
+    if (filters.is_active !== undefined && filters.is_active !== '') params = params.set('is_active', asFlag(filters.is_active));
+    if (filters.is_base !== undefined && filters.is_base !== '') params = params.set('is_base', asFlag(filters.is_base));
     return this.http.get<ApiResponse<UnitOfMeasure[]>>(`${this.api}/units-of-measure`, { params });
   }
 
@@ -412,7 +418,7 @@ export class CatalogService {
   getSuppliers(filters: { search?: string; is_active?: string; per_page?: number } = {}): Observable<ApiResponse<Supplier[]>> {
     let params = new HttpParams();
     if (filters.search) params = params.set('search', filters.search);
-    if (filters.is_active !== undefined && filters.is_active !== '') params = params.set('is_active', filters.is_active);
+    if (filters.is_active !== undefined && filters.is_active !== '') params = params.set('is_active', asFlag(filters.is_active));
     if (filters.per_page) params = params.set('per_page', String(filters.per_page));
     return this.http.get<ApiResponse<Supplier[]>>(`${this.api}/suppliers`, { params });
   }
