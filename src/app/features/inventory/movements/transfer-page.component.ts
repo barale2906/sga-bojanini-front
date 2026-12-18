@@ -257,6 +257,30 @@ export class TransferPageComponent implements OnInit {
     this.draftLotNotes.update(prev => ({ ...prev, [lotNumber]: value }));
   }
 
+  /** Ítems de la lista con el panel de comentarios desplegado */
+  notesOpen = signal<unknown[]>([]);
+
+  /** Cantidad de comentarios históricos de los lotes (los que van en el desplegable) */
+  itemNotesCount(item: { fefo: { notes?: string | null }[] }): number {
+    return (item.fefo ?? []).filter(b => !!b.notes).length;
+  }
+
+  /** Lotes (del producto en selección) con todos sus comentarios desplegados */
+  draftNotesExpanded = signal<string[]>([]);
+
+  /** Separa las notas de un lote en entradas individuales ("[fecha · ...] texto") */
+  splitNotes(notes: string): string[] {
+    return notes.split(/\n(?=\[)/).map(l => l.trim()).filter(Boolean);
+  }
+
+  toggleDraftNotes(lot: string): void {
+    this.draftNotesExpanded.update(a => a.includes(lot) ? a.filter(x => x !== lot) : [...a, lot]);
+  }
+
+  toggleNotes(item: unknown): void {
+    this.notesOpen.update(arr => arr.includes(item) ? arr.filter(x => x !== item) : [...arr, item]);
+  }
+
   removeItem(i: number): void {
     this.items.update(arr => arr.filter((_, idx) => idx !== i));
   }

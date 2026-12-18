@@ -163,10 +163,18 @@
                     </mat-form-field>
                   </div>
                   @if (b.notes) {
+                    @let entries = splitNotes(b.notes);
+                    @let expanded = draftNotesExpanded().includes(b.lot_number);
                     <div class="lot-notes">
                       <mat-icon>comment</mat-icon>
-                      <span>{{ b.notes }}</span>
+                      <span class="lot-notes-text">{{ (expanded ? entries : entries.slice(0, 3)).join('\n') }}</span>
                     </div>
+                    @if (entries.length > 3) {
+                      <button type="button" class="lot-notes-toggle" (click)="toggleDraftNotes(b.lot_number)">
+                        <mat-icon>{{ expanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+                        {{ expanded ? 'Ocultar comentarios anteriores' : 'Ver ' + (entries.length - 3) + ' comentarios más' }}
+                      </button>
+                    }
                   }
                   @if ((draftLotQtys()[b.lot_number] || 0) > 0) {
                     <mat-form-field appearance="outline" class="lot-note-field">
@@ -292,17 +300,35 @@
             <span class="meta-chip meta-chip--to">
               <mat-icon>login</mat-icon>{{ item.loc_to_name }}
             </span>
+            @if (itemNotesCount(item) > 0) {
+              <button type="button" class="meta-chip meta-chip--notes"
+                      [class.meta-chip--notes-open]="notesOpen().includes(item)"
+                      [attr.aria-expanded]="notesOpen().includes(item)"
+                      matTooltip="Ver comentarios"
+                      (click)="toggleNotes(item)">
+                <mat-icon>comment</mat-icon>{{ itemNotesCount(item) }}
+                <mat-icon class="chev">{{ notesOpen().includes(item) ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+            }
           </div>
+          <!-- Nota registrada en este traslado: siempre visible para validar -->
           @for (b of item.fefo; track b.lot_number) {
             @if (item.lotNotes[b.lot_number]) {
               <div class="list-item-notes"><strong>{{ b.lot_number }}:</strong> {{ item.lotNotes[b.lot_number] }}</div>
             }
-            @if (b.notes) {
-              <div class="lot-notes">
-                <mat-icon>comment</mat-icon>
-                <span><strong>{{ b.lot_number }}:</strong> {{ b.notes }}</span>
-              </div>
-            }
+          }
+          <!-- Comentarios históricos del lote: desplegables -->
+          @if (itemNotesCount(item) > 0 && notesOpen().includes(item)) {
+            <div class="list-item-notes-panel">
+              @for (b of item.fefo; track b.lot_number) {
+                @if (b.notes) {
+                  <div class="lot-notes">
+                    <mat-icon>comment</mat-icon>
+                    <span><strong>{{ b.lot_number }}:</strong> {{ b.notes }}</span>
+                  </div>
+                }
+              }
+            </div>
           }
         </div>
       }
